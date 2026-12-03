@@ -1,7 +1,7 @@
 ---
 draft: DRAFT-003
 status: Pending publication
-tracker: https://github.com/j3tro/haritdko-rebuild/issues
+tracker: https://github.com/j3tro/hatidko-rebuild/issues
 labels: [rebuild, backend, codeigniter4]
 ---
 # Wire the UI prototype into CodeIgniter 4 and verify legacy runtime parity

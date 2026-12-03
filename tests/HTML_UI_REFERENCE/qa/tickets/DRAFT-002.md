@@ -1,7 +1,7 @@
 ---
 draft: DRAFT-002
 status: Pending publication
-tracker: https://github.com/j3tro/haritdko-rebuild/issues
+tracker: https://github.com/j3tro/hatidko-rebuild/issues
 labels: [bug, ux, marketplace, low]
 bug: BUG-006
 ---

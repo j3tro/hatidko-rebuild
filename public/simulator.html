@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en-PH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e7a3d">
+<meta name="description" content="HatidKo simulator: customer, vendor and several driver apps side by side, sharing live bookings from the HatidKo server.">
+<title>Simulator · HatidKo</title>
+<link rel="icon" href="assets/brand/hatidko-brand.webp" type="image/webp">
+<link rel="stylesheet" href="styles/tokens.css">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/components.css">
+<link rel="stylesheet" href="styles/simulator.css">
+<script type="module" src="app/simulator.js"></script>
+</head>
+<body class="sim">
+<a class="skip" href="#sim-main">Skip to content</a>
+<header class="sim-top">
+  <a class="brand" href="index.html" aria-label="HatidKo customer app">
+    <img src="assets/brand/hatidko-brand.webp" alt="" width="40" height="40">
+    <span class="brand-word"><span class="g">Hatid</span><span class="o">Ko</span></span>
+  </a>
+  <div class="sim-title"><h1>Simulator</h1><p>One live demo. Book as the customer, accept as the vendor, and let several drivers compete for jobs.</p></div>
+  <button type="button" class="btn btn-ghost btn-sm" id="sim-reset" data-testid="sim-reset">Reset all</button>
+</header>
+
+<form class="sim-controls" id="sim-controls" aria-label="Simulator settings" onsubmit="return false">
+  <label class="sim-toggle"><input type="checkbox" name="autoDriver" data-testid="sim-auto-driver"><span aria-hidden="true"></span>Bot drivers <small>take jobs when no real driver fits</small></label>
+  <label class="sim-toggle"><input type="checkbox" name="autoVendor" data-testid="sim-auto-vendor"><span aria-hidden="true"></span>Bot vendors <small>confirm orders for stores nobody manages</small></label>
+  <label class="sim-field">No-rider timeout
+    <select name="noRiderSec" data-testid="sim-timeout"><option value="30">30 seconds</option><option value="90">90 seconds (legacy)</option><option value="0">Off</option></select></label>
+  <span class="sim-drivers">
+    <label class="sim-field" for="sim-add-driver">Add driver</label>
+    <select id="sim-add-driver" name="addDriver" data-testid="sim-driver-picker"></select>
+    <button type="button" class="btn btn-soft btn-sm" id="sim-add" data-testid="sim-add-driver">Add</button>
+  </span>
+  <label class="sim-field">Vendor store
+    <select name="store" id="sim-store" data-testid="sim-store"></select></label>
+</form>
+
+<nav class="sim-tabs" id="sim-tabs" aria-label="Show app" role="tablist"></nav>
+
+<main class="sim-main" id="sim-main" data-show="customer">
+  <div class="sim-phones" id="sim-phones"></div>
+  <aside class="board" data-app="board" aria-label="Live board">
+    <section class="board-card"><h2>Who is online</h2><ul id="presence" class="presence" data-testid="sim-presence"></ul></section>
+    <section class="board-card"><h2>Active bookings</h2><ul id="active" class="active-list" data-testid="sim-active"></ul></section>
+    <section class="board-card grow"><h2>Event log</h2><ol id="log" class="log" aria-live="polite" data-testid="sim-log"></ol></section>
+    <p class="sim-note">Bookings, orders and partner status are saved in the HatidKo database, so any app opened in another tab, browser or device joins the same demo. Each pane keeps its own demo identity. Bots run on the server and only act when no matching real partner is online.</p>
+  </aside>
+</main>
+</body>
+</html>

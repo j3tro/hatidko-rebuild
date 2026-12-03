@@ -199,6 +199,16 @@ class Database extends Config
         // we don't overwrite live data on accident.
         if (ENVIRONMENT === 'testing') {
             $this->defaultGroup = 'tests';
+
+            // HatidKo tests need MySQL (row locks, LAST_INSERT_ID, JSON columns), so the
+            // tests group reuses the default connection's credentials against a separate,
+            // disposable database. Override with database.tests.database in .env.
+            if ($this->tests['DBDriver'] === 'SQLite3') {
+                $this->tests = array_merge($this->default, [
+                    'database' => env('database.tests.database', 'hatidko_rebuild_test'),
+                    'DBPrefix' => '',
+                ]);
+            }
         }
     }
 }

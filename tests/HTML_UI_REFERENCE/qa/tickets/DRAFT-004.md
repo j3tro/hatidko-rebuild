@@ -1,7 +1,7 @@
 ---
 draft: DRAFT-004
 status: Pending publication
-tracker: https://github.com/j3tro/haritdko-rebuild/issues
+tracker: https://github.com/j3tro/hatidko-rebuild/issues
 labels: [epic, driver, vendor, simulator, ui-prototype]
 features: F-33 … F-46
 bugs: BUG-007, BUG-008, BUG-009, BUG-010 (all fixed)

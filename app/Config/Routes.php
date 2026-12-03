@@ -3,4 +3,94 @@
 use CodeIgniter\Router\RouteCollection;
 
 /** @var RouteCollection $routes */
+
+// The HatidKo app shell (customer, driver and vendor apps share one SPA) and the simulator.
 $routes->get('/', 'Home::index');
+$routes->get('simulator', 'Home::simulator');
+
+// JSON API. State-changing requests need the X-HatidKo header (ApiGuard).
+$routes->group('api/v1', ['namespace' => 'App\Controllers\Api', 'filter' => 'apiguard'], static function (RouteCollection $r) {
+    $r->get('sync', 'SyncController::index');
+
+    // Auth
+    $r->get('auth/me', 'AuthController::me');
+    $r->post('auth/signin', 'AuthController::signin');
+    $r->post('auth/signup', 'AuthController::signup');
+    $r->post('auth/signout', 'AuthController::signout');
+
+    // Demo mode only: account shortcuts and isolated demo identities
+    $r->get('demo/accounts', 'AuthController::demoAccounts');
+    $r->post('demo/actor', 'AuthController::demoActor');
+
+    // Catalog (public)
+    $r->get('catalog', 'CatalogController::index');
+    $r->get('catalog/changes', 'CatalogController::changes');
+    $r->get('products', 'CatalogController::products');
+    $r->get('products/(:segment)', 'CatalogController::product/$1');
+    $r->get('stores/(:segment)', 'CatalogController::store/$1');
+    $r->post('quote', 'CatalogController::quote');
+    $r->get('track/(:segment)', 'CustomerController::track/$1');
+
+    // Maps (MapLibre + OpenStreetMap): config, search, reverse geocoding, routes, nearby drivers
+    $r->get('maps/config', 'MapController::config');
+    $r->get('maps/search', 'MapController::search');
+    $r->get('maps/reverse', 'MapController::reverse');
+    $r->get('maps/route', 'MapController::route');
+    $r->get('maps/nearby-drivers', 'MapController::nearbyDrivers');
+
+    // Chat and voice calls (LiveKit) between a booking's customer, rider and store
+    $r->get('comms/(:segment)/messages', 'CommsController::messages/$1');
+    $r->post('comms/(:segment)/messages', 'CommsController::send/$1');
+    $r->post('comms/(:segment)/calls', 'CommsController::call/$1');
+    $r->post('comms/calls/(:num)/answer', 'CommsController::answer/$1');
+    $r->post('comms/calls/(:num)/hangup', 'CommsController::hangup/$1');
+    $r->get('comms/calls/(:num)/token', 'CommsController::token/$1');
+
+    // Customer
+    $r->get('bookings', 'CustomerController::bookings');
+    $r->post('bookings', 'CustomerController::create');
+    $r->get('bookings/(:segment)', 'CustomerController::booking/$1');
+    $r->post('bookings/(:segment)/cancel', 'CustomerController::cancel/$1');
+    $r->post('bookings/(:segment)/retry', 'CustomerController::retry/$1');
+    $r->post('bookings/(:segment)/rate', 'CustomerController::rate/$1');
+    $r->post('bookings/(:segment)/skip', 'CustomerController::skip/$1');
+    $r->post('checkout', 'CustomerController::checkout');
+    $r->get('cart', 'CustomerController::cart');
+    $r->put('cart', 'CustomerController::saveCart');
+    $r->get('wallet', 'CustomerController::wallet');
+    $r->post('wallet/topup', 'CustomerController::topup');
+    $r->get('places', 'CustomerController::places');
+    $r->post('places', 'CustomerController::addPlace');
+    $r->delete('places/(:num)', 'CustomerController::deletePlace/$1');
+
+    // Driver
+    $r->post('driver/online', 'DriverController::online');
+    $r->post('driver/prefs', 'DriverController::prefs');
+    $r->post('driver/location', 'DriverController::location');
+    $r->get('driver/jobs', 'DriverController::jobs');
+    $r->post('driver/jobs/(:segment)/accept', 'DriverController::accept/$1');
+    $r->post('driver/jobs/(:segment)/decline', 'DriverController::decline/$1');
+    $r->post('driver/jobs/(:segment)/release', 'DriverController::release/$1');
+    $r->post('driver/jobs/(:segment)/advance', 'DriverController::advance/$1');
+    $r->get('driver/earnings', 'DriverController::earnings');
+    $r->post('driver/withdraw', 'DriverController::withdraw');
+
+    // Vendor (scoped to the vendor's assigned store)
+    $r->get('vendor/orders', 'VendorController::orders');
+    $r->get('vendor/stores', 'VendorController::stores');
+    $r->post('vendor/orders/(:segment)/accept', 'VendorController::accept/$1');
+    $r->post('vendor/orders/(:segment)/reject', 'VendorController::reject/$1');
+    $r->post('vendor/orders/(:segment)/preparing', 'VendorController::preparing/$1');
+    $r->post('vendor/orders/(:segment)/ready', 'VendorController::ready/$1');
+    $r->post('vendor/store/open', 'VendorController::storeOpen');
+    $r->get('vendor/store/location', 'VendorController::storeLocation');
+    $r->put('vendor/store/location', 'VendorController::saveStoreLocation');
+    $r->post('vendor/products', 'VendorController::createProduct');
+    $r->post('vendor/products/(:segment)', 'VendorController::product/$1');
+    $r->delete('vendor/products/(:segment)', 'VendorController::deleteProduct/$1');
+
+    // Simulator (demo mode only)
+    $r->get('sim/board', 'SimController::board');
+    $r->put('sim/settings', 'SimController::settings');
+    $r->post('sim/reset', 'SimController::reset');
+});

@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 QA = ROOT / "qa"
 OUT = QA / "HatidKo_Rebuild_QA_Tracker.xlsx"
 RESULTS = {r["id"]: r for r in json.loads((QA / "evidence" / "e2e-results.json").read_text("utf-8"))}
-REPO_ISSUES = "https://github.com/j3tro/haritdko-rebuild/issues"
+REPO_ISSUES = "https://github.com/j3tro/hatidko-rebuild/issues"
 LEGACY = "HatidKo/app/"  # read-only legacy project root (relative to c:/laragon/www/HATIDKOREBUILD)
 DRAFT = {"epic": "tickets/DRAFT-001.md", "bug6": "tickets/DRAFT-002.md", "ci4": "tickets/DRAFT-003.md", "partner": "tickets/DRAFT-004.md"}
 

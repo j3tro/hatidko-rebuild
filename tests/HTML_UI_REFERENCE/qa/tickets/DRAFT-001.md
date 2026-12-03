@@ -1,7 +1,7 @@
 ---
 draft: DRAFT-001
 status: Pending publication
-tracker: https://github.com/j3tro/haritdko-rebuild/issues
+tracker: https://github.com/j3tro/hatidko-rebuild/issues
 labels: [rebuild, frontend, qa]
 ---
 # Customer UI prototype (HTML/CSS/JS) – acceptance and QA tracking

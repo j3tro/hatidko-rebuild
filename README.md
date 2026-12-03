@@ -1,4 +1,78 @@
-# CodeIgniter 4 Application Starter
+# HatidKo rebuild
+
+HatidKo is a ride, Pabili, Padala and marketplace app for Metro Manila. This repo holds the rebuild:
+the customer, vendor and driver apps (a JavaScript single-page app in `public/`) running on a
+CodeIgniter 4 JSON API with a MySQL database, plus a simulator for running several drivers at once.
+`tests/HTML_UI_REFERENCE/` holds the original in-memory prototype as a frozen reference.
+
+## Local setup (Windows, Laragon)
+
+Use Laragon's PHP 8.3 and MySQL 8.4 (the `php` on PATH may be XAMPP 8.2):
+
+```sh
+PHP=/c/laragon/bin/php/php-8.3.30-Win32-vs16-x64/php.exe   # Git Bash; in PowerShell use the full path
+composer install                       # once
+# .env: database.default.* -> 127.0.0.1:3306, database hatidko-rebuild, MySQLi
+$PHP spark migrate                     # creates 22 tables
+$PHP spark db:seed DatabaseSeeder      # safe to run again: inserts only missing rows
+$PHP spark serve --port 8081
+```
+
+Open:
+- Customer app: http://localhost:8081/ (vendor at `#/vendor`, driver at `#/driver`)
+- Simulator: http://localhost:8081/simulator (or `/simulator.html`)
+
+The seed catalog comes from the prototype. To regenerate it after editing the prototype catalog:
+`node tools/export-catalog-fixture.mjs` (writes `app/Database/Seeds/data/catalog.json`).
+
+## Demo accounts (demo environment only)
+
+| Role | Name | Sign in | Password |
+|---|---|---|---|
+| Customer | Juan Dela Cruz | demo@hatidko.test | Demo1234 |
+| Customer (seed history) | Ana Reyes | seed-customer@hatidko.test | Demo1234 |
+| Vendor (all 50 stores) | Carmen Villanueva | vendor@hatidko.test | Vendor1234 |
+| Driver D001 · Motorcycle | Pedro Santos | driver@hatidko.test | Driver1234 |
+| Driver D002 · Car | Liza Ramos | driver2@hatidko.test | Driver1234 |
+| Driver D003 · Tricycle | Ramon Cruz | driver3@hatidko.test | Driver1234 |
+| Driver D004 · E-Bike | Grace Lim | driver4@hatidko.test | Driver1234 |
+| Driver D005 · Motorcycle | Nestor Bautista | driver5@hatidko.test | Driver1234 |
+
+All accounts are fictional. Demo shortcuts, demo identities and the simulator are switched off
+when `CI_ENVIRONMENT = production` (`Config\Hatidko::$demoMode`).
+
+## Simulator
+
+- Shows the customer app, the vendor app for the chosen store, and one pane per driver. It starts with
+  Pedro and Liza online; **Add driver** adds any other seeded driver (up to 5), and **Remove** takes one away.
+- Each pane has its own demo identity (`?pane=` + an `X-Demo-Actor` token kept in that pane's
+  sessionStorage), so drivers never overwrite each other's sign-in.
+- Accepts are atomic: one driver wins and the others see "Another rider already took this request."
+- Bot drivers and bot vendors run on the server and act only when no matching real partner is online.
+  The no-rider timeout can be 30 s, 90 s (legacy) or off.
+- **Reset all** clears bookings, carts, payouts and demo sign-ins and restores the seeded data for
+  everyone using this database.
+
+## Tests
+
+```sh
+$PHP spark db:create hatidko_rebuild_test   # once: disposable test database
+$PHP vendor/bin/phpunit                      # API feature tests (migrate + seed per test)
+```
+
+The tests need MySQL (row locks, JSON). `Config\Database` points the `tests` group at
+`hatidko_rebuild_test` using the default credentials; override with `database.tests.database`.
+
+Browser flows (Playwright, Python): with the server running and **nobody else using the demo**
+(it presses Reset all):
+
+```sh
+python tests/e2e/backend_flows.py --base http://localhost:8081/ --out <folder>
+```
+
+---
+
+# CodeIgniter 4 Application Starter (framework notes)
 
 ## What is CodeIgniter?
 
