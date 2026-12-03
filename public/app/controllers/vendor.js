@@ -97,15 +97,20 @@ export function mountVendorOrders(root, { query }) {
 
 export function mountVendorMenu(root) {
   if (!requireRole('vendor')) return;
-  const ui = { q: '', filter: 'all' };
+  const ui = { q: '', filter: 'all', cat: '' };
   const render = () => {
     const store = myStore();
     const all = menuFor(store.id);
     const words = ui.q.toLowerCase().split(/\s+/).filter(Boolean);
-    const list = all.filter((p) => words.every((w) => p.name.toLowerCase().includes(w)) && (ui.filter === 'all' || (ui.filter === 'on' ? p.available : !p.available)));
+    const cats = categoriesForStore(store.type)
+      .map((c) => ({ ...c, n: all.filter((p) => p.category === c.key).length })).filter((c) => c.n > 0);
+    if (ui.cat && !cats.some((c) => c.key === ui.cat)) ui.cat = '';
+    const list = all.filter((p) => words.every((w) => p.name.toLowerCase().includes(w))
+      && (ui.filter === 'all' || (ui.filter === 'on' ? p.available : !p.available))
+      && (!ui.cat || p.category === ui.cat));
     const counts = { all: all.length, on: all.filter((p) => p.available).length, off: all.filter((p) => !p.available).length };
     const hadFocus = document.activeElement?.id === 'menu-q';
-    root.innerHTML = vendorMenuView({ store, list, q: ui.q, filter: ui.filter, counts });
+    root.innerHTML = vendorMenuView({ store, list, q: ui.q, filter: ui.filter, counts, cats, cat: ui.cat });
     if (hadFocus) { const i = $('#menu-q', root); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
   };
   const stop = live(render, () => `${state.catalogRev}`);
@@ -123,6 +128,7 @@ export function mountVendorMenu(root) {
     const t = e.target.closest('[data-action]');
     if (!t) return;
     if (t.dataset.action === 'filter') { ui.filter = t.dataset.f; render(); root.querySelector(`[data-f=${ui.filter}]`)?.focus(); }
+    if (t.dataset.action === 'cat') { ui.cat = t.dataset.c; render(); root.querySelector(`[data-action=cat][data-c="${ui.cat}"]`)?.focus(); }
     if (t.dataset.action === 'price') {
       const p = getProduct(t.dataset.id);
       const data = await formDialog({
@@ -157,7 +163,9 @@ export function mountVendorProduct(root, { params }) {
   const values = {
     name: product?.name || '',
     price: product ? String(product.price) : '',
-    category: product?.category || categories[0]?.key || '',
+    // New products start in the store's own category (a Filipino store adds Filipino dishes);
+    // the vendor can pick another. Never silently default to the first alphabetical one.
+    category: product?.category || (categories.some((c) => c.key === store.category) ? store.category : ''),
     description: product?.description || '',
     tags: (product?.tags || []).join(', '),
     available: product ? product.available : true,

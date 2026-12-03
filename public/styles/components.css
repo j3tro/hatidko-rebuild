@@ -220,3 +220,11 @@
 .dlg { padding: 22px; display: flex; flex-direction: column; gap: 10px; }
 .dlg p { color: var(--muted); }
 .dlg-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px; }
+
+/* lazy-loaded photos: shimmer until the image arrives, then fade in */
+img[data-fallback] { transition: opacity .3s ease; }
+img.img-wait { opacity: 0; }
+.p-media, .s-media, .detail-media { background: linear-gradient(100deg, var(--surface-2) 30%, #fff 50%, var(--surface-2) 70%) 0 0 / 300% 100%; animation: img-shimmer 1.3s linear infinite; }
+.p-media:has(img:not(.img-wait)), .p-media:has(.img-fallback), .s-media:has(img:not(.img-wait)), .s-media:has(.img-fallback), .detail-media:has(img:not(.img-wait)) { animation: none; background: var(--surface-2); }
+@keyframes img-shimmer { to { background-position: -300% 0; } }
+@media (prefers-reduced-motion: reduce) { .p-media, .s-media, .detail-media { animation: none; } img[data-fallback] { transition: none; } }

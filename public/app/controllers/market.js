@@ -14,7 +14,8 @@ import {
 } from '../models/catalog.js';
 import { addToCart, qtyOf, setQty, removeLine, clearCart, cartSummary, checkout, MAX_QTY } from '../models/cart.js';
 import { isMobile } from '../models/session.js';
-import { marketView, filtersView, resultsView, productView, storeView, cartView, checkoutView, storeMapView, storeSheetView } from '../views/market.js';
+import { marketView, filtersView, resultsView, moreFooter, productView, storeView, cartView, checkoutView, storeMapView, storeSheetView } from '../views/market.js';
+import { productCard } from '../views/components.js';
 import { toast, confirmDialog, readForm, showErrors, setLoading, wait, requireAuth, wireImageFallbacks } from './ui.js';
 
 const PAGE = 24;
@@ -72,13 +73,45 @@ export function mountMarket(root, { query }) {
     tab: s.tab === 'all' ? '' : s.tab, q: s.q, cat: s.cat, tags: s.tags.join(','), sort: s.sort === 'relevance' ? '' : s.sort,
   }));
 
+  let lastList = [];
+  let io = null;
   const renderResults = () => {
     const list = searchProducts({ tab: s.tab, q: s.q, category: s.cat, tags: s.tags, sort: s.sort });
+    lastList = list;
     const type = tabType(s.tab);
     const featured = catalog.stores.filter((st) => (!type || st.type === type)).filter((_, i) => i % 3 === 0).slice(0, 10);
     results.innerHTML = resultsView({ s: viewState(), list, shown: s.shown, stores: catalog.stores.filter((st) => !type || st.type === type).length, getStore, qtyOf, featured });
     wireImageFallbacks(results);
+    watchMore();
   };
+
+  /* ----- lazy loading: append the next page when the grid's end comes near ----- */
+  const appendMore = ({ focus = false } = {}) => {
+    const grid = $('[data-testid=product-grid]', results);
+    const foot = $('[data-more-footer]', results);
+    if (!grid || !foot || s.shown >= lastList.length) return;
+    const from = s.shown;
+    s.shown = Math.min(s.shown + PAGE, lastList.length);
+    const tmp = document.createElement('div');
+    tmp.innerHTML = lastList.slice(from, s.shown).map((p) => String(productCard(p, getStore(p.vendorId), qtyOf(p.id)))).join('');
+    wireImageFallbacks(tmp);
+    const first = tmp.firstElementChild;
+    grid.append(...tmp.children);
+    foot.innerHTML = String(moreFooter(s.shown, lastList.length));
+    if (focus) first?.querySelector('a')?.focus({ preventScroll: true });
+    watchMore();
+  };
+  function watchMore() {
+    io?.disconnect();
+    io = null;
+    const zone = $('[data-testid=load-more-zone]', results);
+    if (!zone || !('IntersectionObserver' in window)) return;
+    // Start loading ~one screen before the end so scrolling rarely waits.
+    io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) appendMore();
+    }, { rootMargin: '0px 0px 700px 0px' });
+    io.observe(zone);
+  }
   let quietFocus = false;
   const renderFilters = (refocusTags = false) => {
     filters.innerHTML = filtersView(viewState());
@@ -302,13 +335,7 @@ export function mountMarket(root, { query }) {
     if (a === 'remove-tag') { s.tags = s.tags.filter((x) => x !== t.dataset.tag); refresh({ filtersToo: true, refocusTags: true }); toast(`Tag removed: ${t.dataset.tag}`, 'info'); }
     if (a === 'clear-q') { input.value = ''; t.hidden = true; s.q = ''; refresh(); input.focus(); }
     if (a === 'clear-all') { s.q = ''; s.cat = ''; s.tags = []; s.sort = 'relevance'; input.value = ''; clearBtn.hidden = true; refresh({ filtersToo: true }); toast('Filters cleared', 'info'); }
-    if (a === 'more') {
-      s.shown += PAGE;
-      const y = window.scrollY;
-      renderResults();
-      window.scrollTo({ top: y });
-      $$('.p-card', results)[s.shown - PAGE]?.querySelector('a')?.focus({ preventScroll: true });
-    }
+    if (a === 'more') appendMore({ focus: true });
   });
   root.addEventListener('change', (e) => {
     if (e.target.matches('[data-action=sort]')) { s.sort = e.target.value; refresh(); }
@@ -316,6 +343,7 @@ export function mountMarket(root, { query }) {
   wireAddButtons(root);
   renderResults();
   if (query.focus === '1') setTimeout(() => input.focus(), 50);
+  return () => { io?.disconnect(); io = null; };
 }
 
 /* ---------- product detail ---------- */

@@ -57,6 +57,16 @@ export function filtersView(s) {
   </div>`;
 }
 
+/** Footer under the product grid: an auto-loading sentinel with a manual button as fallback. */
+export function moreFooter(shown, total) {
+  return shown < total
+    ? html`<div class="load-more" data-testid="load-more-zone">
+        <span class="load-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <button type="button" class="btn btn-soft" data-action="more" data-testid="load-more">Show more <span class="muted">(${shown} of ${total})</span></button>
+      </div>`
+    : html`<p class="end-note">You've seen all ${plural(total, 'product')}.</p>`;
+}
+
 export function resultsView({ s, list, shown, stores, getStore, qtyOf, featured }) {
   const active = [s.q && `“${s.q}”`, s.cat && s.catLabel, ...s.tags].filter(Boolean);
   const filtered = active.length > 0;
@@ -74,7 +84,7 @@ export function resultsView({ s, list, shown, stores, getStore, qtyOf, featured 
     <div class="h-scroll" role="list">${featured.map((st) => html`<div role="listitem">${storeCard(st)}</div>`)}</div></section>` : ''}
   ${list.length
     ? html`<div class="p-grid" data-testid="product-grid">${list.slice(0, shown).map((p) => productCard(p, getStore(p.vendorId), qtyOf(p.id)))}</div>
-      ${shown < list.length ? html`<div class="load-more"><button type="button" class="btn btn-soft" data-action="more" data-testid="load-more">Show more <span class="muted">(${shown} of ${list.length})</span></button></div>` : html`<p class="end-note">You've seen all ${plural(list.length, 'product')}.</p>`}`
+      <div data-more-footer>${moreFooter(Math.min(shown, list.length), list.length)}</div>`
     : emptyState({ title: 'No products match', body: 'Try a different word, remove a tag, or switch to All.', action: html`<button type="button" class="btn btn-primary" data-action="clear-all">Reset filters</button>` })}`;
 }
 

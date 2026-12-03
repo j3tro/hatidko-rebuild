@@ -81,6 +81,13 @@ export function requireAuth(next = currentHash()) {
 /** Image fallback: swap broken images for a neutral placeholder. */
 export function wireImageFallbacks(root) {
   $$('img[data-fallback]', root).forEach((imgEl) => {
+    if (imgEl.dataset.wired) return;
+    imgEl.dataset.wired = '1';
+    // Lazy photos fade in over a shimmer once they arrive (only while still loading).
+    if (!(imgEl.complete && imgEl.naturalWidth > 0)) {
+      imgEl.classList.add('img-wait');
+      imgEl.addEventListener('load', () => imgEl.classList.remove('img-wait'), { once: true });
+    }
     const swap = () => {
       const span = document.createElement('span');
       span.className = `${imgEl.className} img-fallback`;

@@ -83,17 +83,21 @@ export function vendorOrdersView({ tab, list, counts }) {
     : emptyState({ iconName: 'receipt', title: tab === 'new' ? 'No new orders' : tab === 'active' ? 'Nothing in progress' : 'No past orders yet', body: 'Orders update live as customers and riders act.' })}</div>`;
 }
 
-export function vendorMenuView({ store, list, q, filter, counts }) {
+export function vendorMenuView({ store, list, q, filter, counts, cats = [], cat = '' }) {
   const filters = [['all', `All (${counts.all})`], ['on', `Available (${counts.on})`], ['off', `Sold out (${counts.off})`]];
   const addAction = html`<a class="btn btn-primary btn-sm" href="#/vendor/menu/new" data-testid="add-product">${icon('plus')} Add product</a>`;
   return html`${pageHead('Menu & products', { sub: `${store.name} · changes show to customers instantly`, action: addAction })}
   <div class="search-box v-search">${icon('search')}<label class="sr-only" for="menu-q">Search your products</label><input id="menu-q" type="search" placeholder="Search your products" value="${q}" autocomplete="off" data-testid="menu-search"></div>
   <div class="tabs" role="tablist" aria-label="Filter products">${filters.map(([k, l]) => html`<button type="button" role="tab" class="tab ${filter === k ? 'active' : ''}" aria-selected="${String(filter === k)}" data-action="filter" data-f="${k}">${l}</button>`)}</div>
+  ${cats.length > 1 ? html`<div class="chips-row menu-cats" role="group" aria-label="Filter by category">
+    <button type="button" class="chip ${cat ? '' : 'active'}" aria-pressed="${String(!cat)}" data-action="cat" data-c="">All categories</button>
+    ${cats.map((c) => html`<button type="button" class="chip ${cat === c.key ? 'active' : ''}" aria-pressed="${String(cat === c.key)}" data-action="cat" data-c="${c.key}">${icon(c.icon)}${c.label} <small>${c.n}</small></button>`)}
+  </div>` : ''}
   ${list.length ? html`<ul class="menu-list" data-testid="menu-list">${list.map((p) => html`<li class="menu-row ${p.available ? '' : 'is-off'}" data-testid="menu-row" data-id="${p.id}">
       <a class="menu-thumb" href="#/vendor/menu/${p.id}/edit" aria-label="${`Edit ${p.name}`}" tabindex="-1">${img(p.image, '', 'menu-img')}</a>
       <div class="grow menu-main">
         <a class="menu-name" href="#/vendor/menu/${p.id}/edit">${p.name}</a>
-        <small>${p.id} · ${p.categoryLabel}</small>
+        <small class="menu-meta"><span class="type-badge sm ${p.type}">${p.type === 'food' ? 'Food' : 'Item'}</span>${p.categoryLabel || 'No category'} · ${p.id}</small>
         <div class="menu-links">
           <button type="button" class="price-btn" data-action="price" data-id="${p.id}" aria-label="${`Edit price of ${p.name}, now ${peso(p.price)}`}" data-testid="edit-price">${peso(p.price)} ${icon('pencil')}</button>
           <a class="edit-link" href="#/vendor/menu/${p.id}/edit">Edit details</a>
@@ -111,8 +115,12 @@ export function vendorMenuView({ store, list, q, filter, counts }) {
 /** Add/edit product form with device upload + rear-camera capture. */
 export function vendorProductView({ store, mode, values, categories, errors = {} }) {
   const editing = mode === 'edit';
-  const options = categories.map((c) => html`<option value="${c.key}" ${c.key === values.category ? raw('selected') : ''}>${c.label}</option>`);
+  const food = store.type === 'food';
   const err = (k) => html`<p class="err" ${errors[k] ? '' : raw('hidden')}>${errors[k] || ''}</p>`;
+  const catOpts = categories.map((c) => html`<label class="cat-opt">
+      <input type="radio" name="category" value="${c.key}" ${c.key === values.category ? raw('checked') : ''} data-testid="${`cat-${c.key}`}">
+      <span>${icon(c.icon)}${c.label}</span>
+    </label>`);
   return html`${pageHead(editing ? 'Edit product' : 'Add product', { back: '#/vendor/menu', sub: store.name })}
   <form class="prod-form" novalidate data-testid="product-form">
     <section class="card prod-photo">
@@ -134,7 +142,18 @@ export function vendorProductView({ store, mode, values, categories, errors = {}
       </div>
       ${err('image')}
     </section>
+    <section class="card prod-type-note" data-testid="product-type">
+      <span class="type-badge ${store.type}">${icon(food ? 'bowl' : 'bag')} ${food ? 'Food' : 'Item'}</span>
+      <p><strong>${food ? 'Customers find this under Food in the Marketplace.' : 'Customers find this under Items in the Marketplace.'}</strong>
+        <small>${food ? 'Your store is a food store, so every product you add is food (meals, snacks, drinks).' : 'Your store is a shop, so every product you add is an item (goods, not meals).'}</small></p>
+    </section>
     <section class="card stack">
+      <fieldset class="field cat-field ${errors.category ? 'has-error' : ''}">
+        <legend>${food ? 'Food category' : 'Item category'}<span class="req" aria-hidden="true"> *</span></legend>
+        <p class="hint">${editing ? 'Customers can filter the Marketplace by this category.' : `We picked your store's category (${store.categoryLabel}). Change it if this product is different.`}</p>
+        <div class="cat-grid" data-testid="product-category">${catOpts}</div>
+        ${err('category')}
+      </fieldset>
       <div class="field ${errors.name ? 'has-error' : ''}">
         <label for="prod-name">Product name<span class="req" aria-hidden="true"> *</span></label>
         <input id="prod-name" name="name" type="text" value="${values.name}" placeholder="e.g. Chicken Adobo" maxlength="80" data-testid="product-name" ${errors.name ? raw('aria-invalid="true"') : ''}>
@@ -145,11 +164,6 @@ export function vendorProductView({ store, mode, values, categories, errors = {}
         <input id="prod-price" name="price" type="number" inputmode="decimal" min="1" max="100000" step="0.01" value="${values.price}" placeholder="0.00" data-testid="product-price" ${errors.price ? raw('aria-invalid="true"') : ''}>
         ${err('price')}
       </div>
-      <div class="field ${errors.category ? 'has-error' : ''}">
-        <label for="prod-category">Category<span class="req" aria-hidden="true"> *</span></label>
-        <select id="prod-category" name="category" data-testid="product-category" ${errors.category ? raw('aria-invalid="true"') : ''}>${options}</select>
-        ${err('category')}
-      </div>
       <div class="field">
         <label for="prod-description">Description</label>
         <textarea id="prod-description" name="description" rows="3" maxlength="400" placeholder="What makes it good?" data-testid="product-description">${values.description}</textarea>
@@ -157,7 +171,7 @@ export function vendorProductView({ store, mode, values, categories, errors = {}
       </div>
       <div class="field">
         <label for="prod-tags">Tags</label>
-        <input id="prod-tags" name="tags" type="text" value="${values.tags}" placeholder="e.g. Spicy Food, Rice Meals" data-testid="product-tags">
+        <input id="prod-tags" name="tags" type="text" value="${values.tags}" placeholder="${food ? 'e.g. Spicy, Rice Meals, Bestseller' : 'e.g. Waterproof, Gift Idea, Bestseller'}" data-testid="product-tags">
         <p class="hint">Separate tags with commas. They help customers find this product.</p>
       </div>
       <label class="check"><input type="checkbox" name="available" data-testid="product-available" ${values.available ? raw('checked') : ''}><span><strong>Available for sale</strong><small class="muted block">Customers can add it to their cart right away.</small></span></label>
