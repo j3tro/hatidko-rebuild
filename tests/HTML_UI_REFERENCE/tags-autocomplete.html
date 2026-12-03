@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HatidKo Tag Search</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f2f6f3; color: #17281f; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1050px; margin: 0 auto; padding: clamp(20px, 5vw, 64px); }
+  h1 { font-size: clamp(28px, 5vw, 44px); margin: 0; }
+  h2 { margin: 0 0 12px; font-size: 22px; }
+  p { margin: 8px 0 20px; color: #40564a; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 20px; }
+  section { background: white; min-width: 0; border: 1px solid #d6e3da; border-radius: 18px; padding: 22px; }
+  label, summary { font-weight: 600; }
+  .picker { position: relative; margin: 6px 0 10px; }
+  .field { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px; min-height: 48px; border: 1px solid #849c8e; border-radius: 9px; }
+  .field:focus-within { outline: 2px solid #176346; outline-offset: 2px; }
+  input { flex: 1 1 130px; min-width: 0; padding: 5px; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
+  button { font: inherit; cursor: pointer; }
+  button:focus-visible, summary:focus-visible { outline: 2px solid #176346; outline-offset: 2px; }
+  .chip, .sample { border: 1px solid #b7d8c6; border-radius: 999px; background: #edf7f0; color: #154b33; padding: 4px 10px; }
+  .chip:hover, .sample:hover { background: #d8eee0; }
+  .menu { position: absolute; z-index: 1; top: calc(100% + 5px); width: 100%; background: white; border: 1px solid #849c8e; border-radius: 9px; box-shadow: 0 8px 20px #17281f22; overflow: hidden; }
+  [role=listbox] { margin: 0; padding: 4px; list-style: none; max-height: 220px; overflow-y: auto; }
+  [role=option], .empty { padding: 8px 10px; }
+  [role=option] { cursor: pointer; border-radius: 5px; }
+  [role=option]:hover, [aria-selected=true] { background: #d8eee0; }
+  .status { font-size: 14px; color: #40564a; display: block; margin-bottom: 16px; }
+  summary { cursor: pointer; }
+  .samples { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 10px; }
+  .sample:disabled { opacity: .55; cursor: default; }
+</style>
+</head>
+<body>
+<main>
+  <h1>HatidKo Tag Search</h1>
+  <p>Type to search. Use ↑ and ↓ to highlight a suggestion, Enter to add it, and Escape to close the list.</p>
+  <div class="grid" id="examples"></div>
+</main>
+<template id="picker-template">
+  <section>
+    <h2></h2>
+    <label>Search categories and tags</label>
+    <div class="picker">
+      <div class="field">
+        <input type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="menu" hidden>
+        <ul role="listbox" aria-label="Tag suggestions"></ul>
+        <div class="empty" hidden></div>
+      </div>
+    </div>
+    <input type="hidden" value="[]">
+    <output class="status" aria-live="polite"></output>
+    <details>
+      <summary></summary>
+      <div class="samples"></div>
+    </details>
+  </section>
+</template>
+<script>
+  const foodTags = [
+    'Adobo', 'Bacon', 'Bakery', 'Barbecue', 'Beef', 'Breakfast', 'Burgers', 'Cakes', 'Chicken', 'Coffee',
+    'Desserts', 'Dim Sum', 'Egg Dishes', 'Filipino Food', 'Fried Chicken', 'Fried Rice', 'Fruit', 'Grilled Fish', 'Halo-Halo', 'Ice Cream',
+    'Japanese Food', 'Juice', 'Kakanin', 'Korean Food', 'Lechon', 'Lumpia', 'Milk Tea', 'Noodles', 'Pancit', 'Pasta',
+    'Pizza', 'Pork', 'Rice Meals', 'Salads', 'Sandwiches', 'Seafood', 'Silog', 'Smoothies', 'Snacks', 'Soup',
+    'Spicy Food', 'Street Food', 'Sushi', 'Tacos', 'Tea', 'Tofu', 'Ulam', 'Vegan', 'Vegetarian', 'Wings'
+  ];
+
+  const productTags = [
+    'Appliances', 'Arts and Crafts', 'Auto Accessories', 'Baby Care', 'Backpacks', 'Bags', 'Bath and Body', 'Batteries', 'Bedding', 'Books',
+    'Cables and Chargers', 'Cameras', 'Cleaning Supplies', 'Computer Accessories', 'Cookware', 'Cosmetics', 'DIY Supplies', 'Drinkware', 'Eyewear', 'Fitness Equipment',
+    'Footwear', 'Furniture', 'Gaming Accessories', 'Garden Tools', 'Gift Wrap', 'Hair Care', 'Hand Tools', 'Headphones', 'Home Decor', 'Jewelry',
+    'Kitchen Storage', 'Laundry Supplies', 'Lighting', 'Luggage', 'Men’s Clothing', 'Mobile Phones', 'Motorcycle Accessories', 'Office Supplies', 'Outdoor Gear', 'Pet Supplies',
+    'Phone Cases', 'Power Banks', 'School Supplies', 'Skin Care', 'Sportswear', 'Stationery', 'Storage Boxes', 'Toys', 'Watches', 'Women’s Clothing'
+  ];
+
+  function createTagPicker({ id, title, placeholder, tags }) {
+    const card = document.querySelector('#picker-template').content.firstElementChild.cloneNode(true);
+    const input = card.querySelector('[role=combobox]');
+    const field = card.querySelector('.field');
+    const menu = card.querySelector('.menu');
+    const list = card.querySelector('[role=listbox]');
+    const empty = card.querySelector('.empty');
+    const value = card.querySelector('[type=hidden]');
+    const status = card.querySelector('output');
+    const samples = card.querySelector('.samples');
+    const selected = new Map();
+    const sampleButtons = new Map();
+    let matches = [];
+    let active = -1;
+    let rendering = false;
+
+    card.querySelector('h2').textContent = title;
+    card.querySelector('label').htmlFor = input.id = id;
+    input.placeholder = placeholder;
+    list.id = id + '-suggestions';
+    input.setAttribute('aria-controls', list.id);
+    value.name = id + '_tags';
+    card.querySelector('summary').textContent = 'Browse all ' + tags.length + ' sample tags';
+
+    function closeSuggestions() {
+      menu.hidden = true;
+      active = -1;
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+    }
+
+    function showSuggestions() {
+      const query = input.value.trim().toLocaleLowerCase();
+      const available = tags.filter(tag => !selected.has(tag));
+      matches = available.filter(tag => tag.toLocaleLowerCase().includes(query));
+      matches.sort((a, b) => Number(b.toLocaleLowerCase().startsWith(query)) -
+        Number(a.toLocaleLowerCase().startsWith(query)) || a.localeCompare(b));
+      list.replaceChildren();
+      matches.forEach((tag, index) => {
+        const option = document.createElement('li');
+        option.id = list.id + '-' + index;
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', 'false');
+        option.textContent = tag;
+        option.addEventListener('click', () => addTag(tag));
+        list.append(option);
+      });
+      list.scrollTop = 0;
+      active = -1;
+      input.removeAttribute('aria-activedescendant');
+      empty.hidden = matches.length > 0;
+      empty.textContent = available.length ? 'No matching tags.' : 'All tags are selected.';
+      menu.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      status.textContent = selected.size + ' selected · ' + matches.length + ' suggestions';
+    }
+
+    function highlight(index) {
+      list.children[active]?.setAttribute('aria-selected', 'false');
+      active = index;
+      const option = list.children[active];
+      option.setAttribute('aria-selected', 'true');
+      input.setAttribute('aria-activedescendant', option.id);
+      option.scrollIntoView({ block: 'nearest' });
+    }
+
+    function updateValue(message = '') {
+      value.value = JSON.stringify([...selected.keys()]);
+      status.textContent = (message ? message + ' ' : '') + selected.size + ' selected';
+    }
+
+    function removeTag(tag) {
+      input.focus();
+      selected.get(tag).remove();
+      selected.delete(tag);
+      sampleButtons.get(tag).disabled = false;
+      if (!menu.hidden) showSuggestions();
+      updateValue(tag + ' removed.');
+    }
+
+    function addTag(tag) {
+      if (selected.has(tag)) return;
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'chip';
+      chip.textContent = tag + ' ×';
+      chip.setAttribute('aria-label', 'Remove ' + tag);
+      chip.addEventListener('click', () => removeTag(tag));
+      field.insertBefore(chip, input);
+      selected.set(tag, chip);
+      input.value = '';
+      rendering = true;
+      input.focus();
+      rendering = false;
+      closeSuggestions();
+      sampleButtons.get(tag).disabled = true;
+      updateValue(tag + ' added.');
+    }
+
+    for (const tag of tags) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'sample';
+      button.textContent = tag;
+      button.addEventListener('click', () => addTag(tag));
+      sampleButtons.set(tag, button);
+      samples.append(button);
+    }
+
+    input.addEventListener('focus', () => { if (!rendering) showSuggestions(); });
+    input.addEventListener('click', () => { if (menu.hidden) showSuggestions(); });
+    input.addEventListener('input', showSuggestions);
+    input.addEventListener('blur', closeSuggestions);
+    list.addEventListener('mousedown', event => event.preventDefault());
+    input.addEventListener('keydown', event => {
+      if (event.isComposing) return;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (menu.hidden) showSuggestions();
+        if (!matches.length) return;
+        const direction = event.key === 'ArrowDown' ? 1 : -1;
+        const next = active < 0 && direction < 0 ? matches.length - 1 : active + direction;
+        highlight((next + matches.length) % matches.length);
+      } else if (event.key === 'Enter' && !menu.hidden && matches.length) {
+        if (active < 0 && !input.value.trim()) return;
+        event.preventDefault();
+        addTag(matches[Math.max(active, 0)]);
+      } else if (event.key === 'Escape') {
+        closeSuggestions();
+      } else if (event.key === 'Backspace' && !input.value && selected.size) {
+        event.preventDefault();
+        removeTag([...selected.keys()].at(-1));
+      }
+    });
+
+    updateValue();
+    document.querySelector('#examples').append(card);
+  }
+
+  createTagPicker({ id: 'food', title: 'Foods', placeholder: 'Try chicken or milk tea', tags: foodTags });
+  createTagPicker({ id: 'product', title: 'Product items', placeholder: 'Try phone or bags', tags: productTags });
+</script>
+</body>
+</html>

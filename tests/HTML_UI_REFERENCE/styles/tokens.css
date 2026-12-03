@@ -1,0 +1,60 @@
+/* HatidKo design tokens: brand green + orange taken from the HatidKo logo. */
+:root {
+  /* brand */
+  --green-900: #073d20;
+  --green-800: #0a5a2e;
+  --green-700: #0e7a3d;   /* primary (white text 5.3:1) */
+  --green-600: #13924a;
+  --green-500: #22a650;
+  --green-100: #dcf3e3;
+  --green-50:  #eef9f1;
+  --orange-700: #b4500b;  /* orange text on white (5.1:1) */
+  --orange-600: #e36a0c;
+  --orange-500: #f7861b;  /* accent fill, use dark text */
+  --orange-400: #ffa23f;
+  --orange-100: #ffe7cc;
+  --orange-50:  #fff5ea;
+
+  /* neutrals */
+  --ink: #15211a;
+  --ink-2: #33433a;
+  --muted: #5d6d63;
+  --line: #e2e8e3;
+  --line-2: #cfd8d2;
+  --bg: #f6f7f2;
+  --surface: #ffffff;
+  --surface-2: #f1f4ef;
+
+  /* status */
+  --ok: #0e7a3d;
+  --warn: #9a5b00;
+  --bad: #c0282d;
+  --bad-50: #fdeeee;
+  --info-50: #eef4ff;
+  --info: #1d4fae;
+
+  /* type */
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "SF Pro Text", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Segoe UI Variable Display", "SF Pro Rounded", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+
+  /* shape & depth */
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r: 16px;
+  --r-lg: 22px;
+  --r-pill: 999px;
+  --shadow-1: 0 1px 2px rgba(10, 40, 20, .06), 0 1px 1px rgba(10, 40, 20, .04);
+  --shadow-2: 0 6px 18px -6px rgba(10, 40, 20, .18), 0 2px 6px rgba(10, 40, 20, .06);
+  --shadow-3: 0 18px 40px -12px rgba(10, 40, 20, .28);
+
+  /* layout */
+  --top-h: 60px;
+  --nav-h: 68px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --page-max: 1120px;
+  --gutter: 16px;
+}
+
+@media (min-width: 720px) {
+  :root { --gutter: 24px; --top-h: 68px; }
+}

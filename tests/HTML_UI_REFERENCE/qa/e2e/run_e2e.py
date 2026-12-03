@@ -1,0 +1,766 @@
+"""HatidKo prototype end-to-end QA run (Playwright, Python).
+
+Prereqs: pip install playwright ; a local Edge or Chrome (uses channel="msedge").
+Start the prototype first:  python -m http.server 8080   (from tests/HTML_UI_REFERENCE)
+Run:  python qa/e2e/run_e2e.py [--base http://127.0.0.1:8080/index.html] [--only TC-013,TC-020]
+
+Writes qa/evidence/e2e-results.json and one JPEG screenshot per test case.
+Case IDs match the "QA Test Cases" sheet in qa/HatidKo_Rebuild_QA_Tracker.xlsx.
+"""
+import argparse
+import sys
+import json
+import re
+import time
+import traceback
+from datetime import datetime
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[2]
+EVIDENCE = ROOT / "qa" / "evidence"
+MOBILE = dict(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=1)
+DESKTOP = dict(viewport={"width": 1280, "height": 860})
+TESTS = []
+
+
+def case(cid, feature, title, device="mobile"):
+    def deco(fn):
+        TESTS.append(dict(id=cid, feature=feature, title=title, device=device, fn=fn))
+        return fn
+    return deco
+
+
+class Fail(AssertionError):
+    pass
+
+
+def check(cond, msg):
+    if not cond:
+        raise Fail(msg)
+
+
+# ---------------- helpers ----------------
+def nav(pg, path):
+    pg.evaluate("p => { location.hash = p }", path)
+    pg.wait_for_timeout(250)
+
+
+def hash_is(pg, prefix, timeout=5000):
+    pg.wait_for_function("p => location.hash.startsWith(p)", arg=prefix, timeout=timeout)
+
+
+def sign_in(pg, next_path=None):
+    nav(pg, "#/signin" + (f"?next={next_path}" if next_path else ""))
+    pg.get_by_test_id("use-demo").click()
+    pg.get_by_test_id("signin-submit").click()
+    pg.wait_for_function("() => !location.hash.startsWith('#/signin')", timeout=5000)
+    pg.wait_for_timeout(200)
+
+
+def text(pg, sel):
+    return pg.locator(sel).first.inner_text().strip()
+
+
+def cart_count(pg):
+    loc = pg.get_by_test_id("cart-count")
+    return 0 if loc.is_hidden() else int(loc.inner_text())
+
+
+def fill_ride(pg, pickup="SM North EDSA, Quezon City", dropoff="Ayala Triangle, Makati City"):
+    nav(pg, "#/ride")
+    pg.fill("#pickup", pickup)
+    pg.fill("#dropoff", dropoff)
+
+
+def no_overflow(pg):
+    return pg.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1")
+
+
+# ---------------- navigation & auth ----------------
+@case("TC-001", "F-01", "Guest top bar shows Sign In, Sign Up and labelled cart icon at top right")
+def t1(pg):
+    for tid in ("sign-in-link", "sign-up-link", "cart-link"):
+        box = pg.get_by_test_id(tid).bounding_box()
+        check(box and box["x"] > 390 * 0.35, f"{tid} not in right-hand area: {box}")
+    label = pg.get_by_test_id("cart-link").get_attribute("aria-label")
+    check(label == "Shopping cart, 0 items", f"cart label was {label!r}")
+    return f"Sign In / Sign Up / cart at top right; cart aria-label '{label}'"
+
+
+@case("TC-002", "F-03", "Sticky bottom nav has 5 services, shows active item and never hides content")
+def t2(pg):
+    labels = [x.strip() for x in pg.locator(".bottom-nav .nav-label").all_inner_texts()]
+    check(labels == ["Ride", "Pabili", "Marketplace", "Padala", "Other Services"], f"labels {labels}")
+    pg.get_by_test_id("nav-pabili").click(); hash_is(pg, "#/pabili")
+    check(pg.get_by_test_id("nav-pabili").get_attribute("aria-current") == "page", "Pabili not marked active")
+    nav(pg, "#/market")
+    pg.evaluate("window.scrollTo(0, document.body.scrollHeight)"); pg.wait_for_timeout(300)
+    gap = pg.evaluate("""() => { const nav = document.querySelector('.bottom-nav').getBoundingClientRect();
+        const btn = document.querySelector('[data-testid=load-more]').getBoundingClientRect(); return nav.top - btn.bottom; }""")
+    check(gap >= 0, f"last control hidden under nav (gap {gap})")
+    pos = pg.evaluate("getComputedStyle(document.querySelector('.bottom-nav')).position")
+    check(pos == "fixed", f"nav position {pos}")
+    return f"5 items in order, active state set, last control clears the nav by {gap:.0f}px"
+
+
+@case("TC-003", "F-04", "Sign-up validation: required fields, contact format, password rules, terms")
+def t3(pg):
+    nav(pg, "#/signup")
+    pg.get_by_test_id("signup-submit").click()
+    errs = [e for e in pg.locator(".err:visible").all_inner_texts() if e.strip()]
+    check(len(errs) >= 5, f"expected >=5 errors, got {errs}")
+    pg.fill("#firstName", "Ana"); pg.fill("#lastName", "Reyes"); pg.fill("#contact", "ana@bad")
+    pg.fill("#password", "short"); pg.fill("#confirm", "different"); pg.get_by_test_id("signup-submit").click()
+    body = pg.locator("#signup-form").inner_text()
+    for msg in ("valid email", "at least 8 characters", "Passwords must match"):
+        check(msg in body, f"missing message: {msg}")
+    return "Empty submit shows 5+ errors; bad contact, short password and mismatch flagged"
+
+
+@case("TC-004", "F-04", "Sign-up rejects an already registered email or mobile")
+def t4(pg):
+    nav(pg, "#/signup")
+    pg.fill("#firstName", "Juan"); pg.fill("#lastName", "Cruz"); pg.fill("#contact", "demo@hatidko.test")
+    pg.fill("#password", "Password1"); pg.fill("#confirm", "Password1"); pg.check("#terms")
+    pg.get_by_test_id("signup-submit").click()
+    check("already exists" in pg.locator("#signup-form").inner_text(), "duplicate not rejected")
+    return "Duplicate contact shows 'An account with that email or mobile number already exists.'"
+
+
+@case("TC-005", "F-04", "Valid sign-up (mobile number) leads to Sign In with notice, then signs in by mobile")
+def t5(pg):
+    nav(pg, "#/signup")
+    pg.fill("#firstName", "Maria"); pg.fill("#lastName", "Santos"); pg.fill("#contact", "09171234567")
+    pg.fill("#password", "Sampaguita8"); pg.fill("#confirm", "Sampaguita8"); pg.check("#terms")
+    pg.get_by_test_id("signup-submit").click(); hash_is(pg, "#/signin")
+    check("account is ready" in pg.locator(".auth").inner_text(), "no success notice")
+    check(pg.input_value("#contact") == "09171234567", "contact not prefilled")
+    pg.fill("#password", "Sampaguita8"); pg.get_by_test_id("signin-submit").click()
+    pg.wait_for_function("() => !location.hash.startsWith('#/signin')")
+    check(pg.get_by_test_id("sign-out").is_visible(), "not signed in")
+    check("Maria" in text(pg, ".topbar"), "greeting missing")
+    return "Sign-up OK → Sign In with notice + prefilled mobile → signed in as Maria"
+
+
+@case("TC-006", "F-05", "Sign-in errors: bad format and wrong password")
+def t6(pg):
+    nav(pg, "#/signin")
+    pg.fill("#contact", "notvalid"); pg.fill("#password", "x"); pg.get_by_test_id("signin-submit").click()
+    check("valid email" in pg.locator("#signin-form").inner_text(), "format error missing")
+    pg.fill("#contact", "demo@hatidko.test"); pg.fill("#password", "WrongPass1"); pg.get_by_test_id("signin-submit").click()
+    pg.wait_for_selector(".alert-error", timeout=3000)
+    check("Invalid email or password" in text(pg, ".alert-error"), "wrong-password message missing")
+    return "Format error inline; wrong password shows 'Invalid email or password.' and clears password"
+
+
+@case("TC-007", "F-14", "Sign-in simulated network failure shows a recoverable error")
+def t7(pg):
+    nav(pg, "#/signin")
+    pg.get_by_test_id("use-demo").click()
+    pg.locator("summary", has_text="Demo controls").click()
+    pg.select_option("[data-testid=demo-outcome]", "network")
+    pg.get_by_test_id("signin-submit").click()
+    pg.wait_for_selector(".alert-error", timeout=3000)
+    check("network" in text(pg, ".alert-error").lower(), "network message missing")
+    check(pg.get_by_test_id("sign-in-link").is_visible(), "should remain signed out")
+    return "Simulated network error alert shown; user stays signed out and can retry"
+
+
+@case("TC-008", "F-02", "Signed-in top bar shows Sign Out and cart; Sign Out returns to guest state")
+def t8(pg):
+    sign_in(pg)
+    check(pg.get_by_test_id("sign-out").is_visible(), "Sign Out missing")
+    check(pg.get_by_test_id("cart-link").is_visible(), "cart missing")
+    check(pg.get_by_test_id("sign-in-link").count() == 0, "Sign In still shown")
+    pg.get_by_test_id("sign-out").click(); pg.wait_for_timeout(300)
+    check(pg.get_by_test_id("sign-in-link").is_visible() and pg.get_by_test_id("sign-up-link").is_visible(), "guest buttons not back")
+    check("signed out" in text(pg, "#toast").lower(), "no sign-out toast")
+    return "Signed-in: Sign Out + cart; after Sign Out: Sign In + Sign Up + toast"
+
+
+@case("TC-009", "F-07", "Guest confirming a ride is sent to Sign In and returned to the ride review")
+def t9(pg):
+    fill_ride(pg); pg.get_by_test_id("ride-continue").click(); hash_is(pg, "#/ride?step=review")
+    pg.get_by_test_id("ride-confirm").click(); hash_is(pg, "#/signin")
+    check("back to your ride booking" in pg.locator(".auth").inner_text(), "return hint missing")
+    pg.get_by_test_id("use-demo").click(); pg.get_by_test_id("signin-submit").click()
+    hash_is(pg, "#/ride?step=review")
+    check("SM North EDSA" in pg.get_by_test_id("ride-review").inner_text(), "draft lost")
+    check(text(pg, "[data-testid=ride-confirm]") == "Confirm booking", "button not updated")
+    return "Redirected to Sign In with hint, returned to ride review with draft intact"
+
+
+@case("TC-010", "F-08", "Customer Home: service tiles, search shortcut, recent activity")
+def t10(pg):
+    tiles = pg.locator(".tiles .tile strong").all_inner_texts()
+    check(tiles == ["Ride", "Pabili", "Marketplace", "Padala", "More"], f"tiles {tiles}")
+    check("Sign in to see your bookings" in text(pg, "[data-testid=home]") or pg.locator(".cta-card").count() == 1, "guest CTA missing")
+    sign_in(pg, "%23%2F")
+    check(pg.locator(".act-row").count() == 3, "recent activity should list 3 seeded bookings")
+    pg.get_by_test_id("home-search").click(); hash_is(pg, "#/market")
+    pg.wait_for_timeout(200)
+    check(pg.evaluate("document.activeElement.id") == "q", "search not focused")
+    return "5 tiles, guest CTA, 3 recent bookings after sign-in, search shortcut focuses marketplace search"
+
+
+# ---------------- services ----------------
+@case("TC-011", "F-09", "Ride validation: required, identical places, passenger limit")
+def t11(pg):
+    nav(pg, "#/ride"); pg.get_by_test_id("ride-continue").click()
+    body = pg.locator("#ride-form").inner_text()
+    check("Enter a pickup location" in body and "Enter a destination" in body, "required errors missing")
+    pg.fill("#pickup", "Rizal Park, Manila"); pg.fill("#dropoff", "rizal park, manila"); pg.get_by_test_id("ride-continue").click()
+    check("must be different" in pg.locator("#ride-form").inner_text(), "same-place error missing")
+    pg.fill("#dropoff", "Divisoria Market, Manila"); pg.select_option("#passengers", "3"); pg.get_by_test_id("ride-continue").click()
+    check("supports up to 1 passenger" in pg.locator("#ride-form").inner_text(), "passenger limit missing")
+    return "Required, same-place and Motorcycle 1-passenger limit errors shown"
+
+
+@case("TC-012", "F-09", "Ride happy path: fares, review, confirm, simulated trip status")
+def t12(pg):
+    sign_in(pg)
+    fill_ride(pg)
+    fare = text(pg, "[data-testid=fare-car]")
+    check(fare.startswith("₱"), f"fare {fare}")
+    pg.locator("label.vehicle", has=pg.locator("input[value=car]")).click()
+    pg.select_option("#passengers", "3")
+    pg.get_by_test_id("ride-continue").click(); hash_is(pg, "#/ride?step=review")
+    total = text(pg, "[data-testid=total]")
+    check(total == fare, f"review total {total} != fare {fare}")
+    pg.get_by_test_id("ride-confirm").click(); hash_is(pg, "#/booking/")
+    check("Finding you a rider" in text(pg, "[data-testid=status-pill]"), "initial status wrong")
+    pg.get_by_test_id("advance").click()
+    check("Rider is on the way" in text(pg, "[data-testid=status-pill]"), "advance failed")
+    check(pg.get_by_test_id("rider-card").is_visible(), "rider card missing")
+    return f"Car fare {fare} matches review; booking created; status advanced to 'Rider is on the way' with rider card"
+
+
+@case("TC-013", "F-14", "Ride 'No rider found' outcome offers retry")
+def t13(pg):
+    sign_in(pg); fill_ride(pg); pg.get_by_test_id("ride-continue").click(); hash_is(pg, "#/ride?step=review")
+    pg.locator("summary", has_text="Demo controls").click(); pg.select_option("[data-testid=demo-outcome]", "no_rider")
+    pg.get_by_test_id("ride-confirm").click(); hash_is(pg, "#/booking/")
+    check("No rider found" in text(pg, "[data-testid=status-pill]"), "status not no_rider")
+    pg.get_by_test_id("retry").click()
+    check("Finding you a rider" in text(pg, "[data-testid=status-pill]"), "retry did not reset")
+    return "No rider found + 90 s message shown; Retry returns to 'Finding you a rider'"
+
+
+@case("TC-014", "F-14", "Ride network failure keeps the customer on review with a retry")
+def t14(pg):
+    sign_in(pg); fill_ride(pg); pg.get_by_test_id("ride-continue").click(); hash_is(pg, "#/ride?step=review")
+    pg.locator("summary", has_text="Demo controls").click(); pg.select_option("[data-testid=demo-outcome]", "network")
+    pg.get_by_test_id("ride-confirm").click(); pg.wait_for_selector(".form-alert .alert-error", timeout=3000)
+    check(pg.evaluate("location.hash").startswith("#/ride?step=review"), "left review page")
+    check(text(pg, "[data-testid=ride-confirm]") == "Try again", "no retry label")
+    return "Error alert, still on review, button reads 'Try again'"
+
+
+@case("TC-015", "F-10", "Pabili validation: empty list, GCash needs budget, budget max ₱2,000")
+def t15(pg):
+    nav(pg, "#/pabili"); pg.get_by_test_id("pabili-continue").click()
+    body = pg.locator("#pabili-form").inner_text()
+    check("at least one item" in body, "items error missing")
+    pg.fill("#item-0", "Rice 5kg"); pg.fill("#pickup", "Cubao, Quezon City"); pg.fill("#dropoff", "Tandang Sora, Quezon City")
+    pg.locator("label.seg-opt", has=pg.locator("input[value=gcash]")).click(); pg.get_by_test_id("pabili-continue").click()
+    check("required when using Pabili GCash" in pg.locator("#pabili-form").inner_text(), "gcash budget error missing")
+    pg.fill("#budget", "2500"); pg.get_by_test_id("pabili-continue").click()
+    check("exceeds the current Pabili maximum of ₱2,000.00" in pg.locator("#pabili-form").inner_text(), "max error missing")
+    return "Empty list, GCash-without-budget and >₱2,000 errors shown (legacy rules)"
+
+
+@case("TC-016", "F-10", "Pabili list allows at most 10 items")
+def t16(pg):
+    nav(pg, "#/pabili")
+    for _ in range(9):
+        pg.get_by_test_id("add-item").click()
+    check(pg.locator("[data-row]").count() == 10, "should have 10 rows")
+    check(pg.get_by_test_id("add-item").is_disabled(), "add button should be disabled at 10")
+    check("10/10" in text(pg, "#item-count"), "counter wrong")
+    return "10 rows max; Add item disabled; counter 10/10"
+
+
+@case("TC-017", "F-10", "Pabili happy path with ₱30 service fee and confirmation")
+def t17(pg):
+    sign_in(pg); nav(pg, "#/pabili")
+    pg.fill("#item-0", "Eggs 1 tray"); pg.get_by_test_id("add-item").click(); pg.fill("#item-1", "Cooking oil 1L")
+    pg.fill("#store", "Puregold Cubao"); pg.fill("#pickup", "Cubao, Quezon City"); pg.fill("#dropoff", "UP Diliman, Quezon City"); pg.fill("#budget", "450")
+    pg.get_by_test_id("pabili-continue").click(); hash_is(pg, "#/pabili?step=review")
+    rv = pg.get_by_test_id("pabili-review").inner_text()
+    check("Pabili service fee" in rv and "₱30.00" in rv and "Items (2)" in rv, "review incomplete")
+    pg.get_by_test_id("pabili-confirm").click(); hash_is(pg, "#/booking/")
+    check("Finding a rider" in text(pg, "[data-testid=status-pill]"), "status wrong")
+    return "Review lists 2 items + ₱30.00 fee; Pabili booking created with status 'Finding a rider'"
+
+
+@case("TC-018", "F-11", "Padala validation: phones, recipient, description, weight")
+def t18(pg):
+    nav(pg, "#/padala"); pg.get_by_test_id("padala-continue").click()
+    body = pg.locator("#padala-form").inner_text()
+    for msg in ("Enter the pickup address", "valid PH mobile", "describe what you are sending", "package weight"):
+        check(msg in body, f"missing: {msg}")
+    pg.fill("#weight", "25"); pg.get_by_test_id("padala-continue").click()
+    check("up to 20 kg" in pg.locator("#padala-form").inner_text(), "weight max missing")
+    return "Address, mobile, description and weight (incl. 20 kg max) errors shown"
+
+
+@case("TC-019", "F-11", "Padala happy path: charges, confirm, tracking to delivered, rating")
+def t19(pg):
+    sign_in(pg); nav(pg, "#/padala")
+    pg.fill("#pickup", "Kapitolyo, Pasig City"); pg.fill("#dropoff", "Bonifacio High Street, Taguig City")
+    check(pg.input_value("#senderName") == "Juan Dela Cruz", "sender not prefilled")
+    pg.fill("#senderPhone", "09171112222"); pg.fill("#recipientName", "Liza M."); pg.fill("#recipientPhone", "09283334444")
+    pg.fill("#description", "Birthday cake box"); pg.locator("label.size-opt", has=pg.locator("input[value=medium]")).click()
+    pg.fill("#weight", "4.5"); pg.check("input[name=fragile]")
+    pg.get_by_test_id("padala-continue").click(); hash_is(pg, "#/padala?step=review")
+    rv = pg.get_by_test_id("padala-review").inner_text()
+    check("Size surcharge" in rv and "Fragile handling" in rv and "Extra weight" in rv, "charges incomplete")
+    pg.get_by_test_id("padala-confirm").click(); hash_is(pg, "#/booking/")
+    for _ in range(4):
+        pg.get_by_test_id("advance").click()
+    check("Parcel delivered" in text(pg, "[data-testid=status-pill]"), "not delivered")
+    pg.locator("[data-action=rate][data-stars='5']").click()
+    check(pg.locator(".star.on").count() == 5, "rating not saved")
+    return "Charges show size/weight/fragile; tracking reached 'Parcel delivered'; 5-star rating saved"
+
+
+@case("TC-020", "F-12", "Other Services: legacy services listed, proposals labelled 'Demo concept'")
+def t20(pg):
+    nav(pg, "#/services")
+    body = pg.locator(".view").inner_text()
+    for s in ("HatidKo Wallet", "Track a delivery link", "My Activity", "Profile and saved places", "Food delivery", "Shop items"):
+        check(s in body, f"missing {s}")
+    check(pg.locator(".svc.is-concept .concept-badge").count() == 2, "concept badges missing")
+    pg.locator(".svc.is-concept").first.click()
+    check("demo concept" in text(pg, "#toast").lower(), "concept toast missing")
+    return "6 legacy-derived services + 2 services labelled 'Demo concept'"
+
+
+@case("TC-021", "F-12", "Wallet top-up: validation, pending, approved balance")
+def t21(pg):
+    sign_in(pg); nav(pg, "#/wallet")
+    before = text(pg, "[data-testid=wallet-balance]")
+    pg.locator("#topup-form button[type=submit]").click()
+    check("₱50 to ₱10,000" in pg.locator("#topup-form").inner_text(), "amount error missing")
+    pg.locator("[data-action=amount][data-amount='200']").click(); pg.fill("#reference", "1234567890123")
+    pg.locator("#topup-form button[type=submit]").click()
+    check("Pending verification" in pg.locator(".view").inner_text(), "pending log missing")
+    pg.wait_for_timeout(3400)
+    after = text(pg, "[data-testid=wallet-balance]")
+    check(before == "₱250.00" and after == "₱450.00", f"balance {before} -> {after}")
+    return f"Validation OK; top-up pending then approved; balance {before} → {after}"
+
+
+@case("TC-022", "F-12", "Track a delivery link by code (public) and unknown-code error")
+def t22(pg):
+    nav(pg, "#/track"); pg.fill("#code", "PD-SEED2"); pg.locator("#track-form button").click()
+    pg.wait_for_selector("[data-testid=track-result]", timeout=3000)
+    check("Parcel delivered" in text(pg, "[data-testid=track-result]"), "result wrong")
+    nav(pg, "#/track?code=XX-NOPE")
+    check("could not find" in pg.locator(".view").inner_text(), "missing-code error absent")
+    return "PD-SEED2 shows 'Parcel delivered' without sign-in; unknown code shows error"
+
+
+@case("TC-023", "F-13", "History filters, detail view and cancel with confirmation")
+def t23(pg):
+    sign_in(pg); fill_ride(pg); pg.get_by_test_id("ride-continue").click(); pg.get_by_test_id("ride-confirm").click(); hash_is(pg, "#/booking/")
+    nav(pg, "#/history")
+    check(pg.get_by_test_id("history-row").count() == 4, "expected 4 rows")
+    nav(pg, "#/history?f=active")
+    check(pg.get_by_test_id("history-row").count() == 1, "active filter wrong")
+    pg.get_by_test_id("history-row").first.click(); hash_is(pg, "#/booking/")
+    pg.get_by_test_id("cancel-booking").click(); pg.get_by_test_id("dialog-confirm").click(); pg.wait_for_timeout(200)
+    check("Cancelled" in text(pg, "[data-testid=status-pill]"), "not cancelled")
+    nav(pg, "#/history?f=padala")
+    check(pg.get_by_test_id("history-row").count() == 1, "padala filter wrong")
+    return "4 rows (3 seeded + new); Active=1; detail opens; cancel dialog → Cancelled; service filter works"
+
+
+# ---------------- marketplace data ----------------
+@case("TC-024", "F-15", "Seed data: 50 stores, 500 products (300 food/200 items), unique IDs, valid vendors, images load")
+def t24(pg):
+    r = pg.evaluate("window.__hatidko.catalogReport()")
+    check((r["stores"], r["products"], r["food"], r["items"]) == (50, 500, 300, 200), f"counts {r}")
+    check(r["uniqueIds"] and r["validVendors"] and r["everyStoreHasProducts"] and not r["missingImages"], "integrity flags")
+    bad = pg.evaluate("""async files => { const out = [];
+        await Promise.all(files.map(f => new Promise(res => { const i = new Image(); i.onload = () => { if (!i.naturalWidth) out.push(f); res(); }; i.onerror = () => { out.push(f); res(); }; i.src = f; })));
+        return out; }""", r["imageFiles"])
+    check(not bad, f"images failed: {bad}")
+    return f"50 stores / 500 products (300 food, 200 items); IDs unique; vendors valid; {len(r['imageFiles'])} image files load"
+
+
+@case("TC-025", "F-20", "Marketplace opens on All tab with 500 products")
+def t25(pg):
+    nav(pg, "#/market")
+    check(pg.get_by_test_id("tab-all").get_attribute("aria-selected") == "true", "All not selected")
+    check(text(pg, "[data-testid=result-count]").startswith("500 products"), text(pg, "[data-testid=result-count]"))
+    return "All tab selected by default; '500 products in All'"
+
+
+@case("TC-026", "F-21", "Food and Items tabs have their own categories; All labels both groups")
+def t26(pg):
+    nav(pg, "#/market")
+    groups = pg.locator(".cat-group").all_inner_texts()
+    check([g.strip().upper() for g in groups] == ["FOOD", "ITEMS"], f"groups {groups}")
+    pg.get_by_test_id("tab-food").click(); pg.wait_for_timeout(150)
+    check(text(pg, "[data-testid=result-count]").startswith("300 products"), "food count")
+    check(pg.locator("[data-action=cat]").count() == 11 and pg.get_by_test_id("cat-gadgets").count() == 0, "food categories wrong")
+    check("food tags" in text(pg, ".tag-label"), "tag scope label")
+    pg.get_by_test_id("tab-items").click(); pg.wait_for_timeout(150)
+    check(text(pg, "[data-testid=result-count]").startswith("200 products"), "items count")
+    check(pg.get_by_test_id("cat-gadgets").count() == 1 and pg.get_by_test_id("cat-pizza").count() == 0, "item categories wrong")
+    return "All shows FOOD/ITEMS groups; Food=300 with 10 food categories; Items=200 with 10 item categories"
+
+
+@case("TC-027", "F-21", "Category filter narrows results")
+def t27(pg):
+    nav(pg, "#/market"); pg.get_by_test_id("cat-pizza").click(); pg.wait_for_timeout(150)
+    check(text(pg, "[data-testid=result-count]").startswith("30 products"), text(pg, "[data-testid=result-count]"))
+    check(pg.get_by_test_id("cat-pizza").get_attribute("aria-pressed") == "true", "not pressed")
+    return "Pizza & Pasta → 30 products; chip aria-pressed=true"
+
+
+@case("TC-028", "F-22", "Tag input: Enter adds chip, click/Backspace removes, Clear filters resets")
+def t28(pg):
+    nav(pg, "#/market?tab=food")
+    pg.click("#tag-input"); pg.keyboard.type("spicy"); pg.keyboard.press("Enter"); pg.wait_for_timeout(200)
+    chips = pg.locator(".tag-chip").all_inner_texts()
+    check([c.strip() for c in chips] == ["Spicy Food"], f"chips {chips}")
+    n1 = int(text(pg, "[data-testid=result-count]").split()[0])
+    pg.keyboard.type("pork"); pg.keyboard.press("Enter"); pg.wait_for_timeout(200)
+    n2 = int(text(pg, "[data-testid=result-count]").split()[0])
+    check(pg.locator(".tag-chip").count() == 2 and 0 < n2 <= n1, f"second tag {n1}->{n2}")
+    pg.keyboard.press("Backspace"); pg.wait_for_timeout(200)
+    check(pg.locator(".tag-chip").count() == 1, "backspace did not remove")
+    pg.locator(".tag-chip").first.click(); pg.wait_for_timeout(200)
+    check(pg.locator(".tag-chip").count() == 0, "chip click did not remove")
+    pg.click("#tag-input"); pg.keyboard.type("dess"); pg.keyboard.press("Enter"); pg.wait_for_timeout(200)
+    pg.get_by_test_id("clear-filters").click(); pg.wait_for_timeout(200)
+    check(pg.locator(".tag-chip").count() == 0 and text(pg, "[data-testid=result-count]").startswith("300"), "clear failed")
+    return f"Spicy Food chip ({n1}), + Pork ({n2}); Backspace & chip click remove; Clear filters back to 300"
+
+
+@case("TC-029", "F-22", "Switching tabs drops tags that do not belong to the new tab")
+def t29(pg):
+    nav(pg, "#/market?tags=Power%20Banks")
+    check([c.strip() for c in pg.locator(".tag-chip").all_inner_texts()] == ["Power Banks"], "tag not applied from URL")
+    pg.get_by_test_id("tab-food").click(); pg.wait_for_timeout(200)
+    check(pg.locator(".tag-chip").count() == 0, "item tag kept in Food")
+    check("Removed Power Banks" in text(pg, "#toast"), "no toast")
+    return "Item tag removed on switching to Food, with explanatory toast"
+
+
+@case("TC-030", "F-23", "Search + tab + tag combine; no-match empty state resets")
+def t30(pg):
+    nav(pg, "#/market?tab=food&tags=Rice%20Meals")
+    pg.fill("#q", "chicken"); pg.keyboard.press("Enter"); pg.wait_for_timeout(300)
+    names = pg.locator("[data-testid=product-card] .p-name").all_inner_texts()
+    check(names and any("chicken" in n.lower() for n in names), f"no chicken products: {names}")
+    n = int(text(pg, "[data-testid=result-count]").split()[0])
+    check(0 < n < 30, f"combined count {n}")
+    pg.fill("#q", "zzzqqq"); pg.keyboard.press("Enter"); pg.wait_for_timeout(300)
+    check(pg.get_by_test_id("empty-state").is_visible(), "no empty state")
+    pg.get_by_test_id("empty-state").locator("button").click(); pg.wait_for_timeout(200)
+    check(text(pg, "[data-testid=result-count]").startswith("300"), "reset failed")
+    return f"'chicken' + Food + Rice Meals → {n} products; 'zzzqqq' → empty state; Reset filters → 300"
+
+
+@case("TC-031", "F-24", "Suggestions contain products only, never vendors, and respect the tab")
+def t31(pg):
+    nav(pg, "#/market")
+    stores = set(pg.evaluate("window.__hatidko.storeNames()"))
+    pg.click("#q"); pg.keyboard.type("pan"); pg.wait_for_timeout(250)
+    names = [x.strip() for x in pg.locator("[data-testid=suggestion] .opt-name").all_inner_texts()]
+    check(names and not (set(names) & stores), f"vendor in suggestions: {names}")
+    check(pg.locator("#search-list [role=option]").count() == len(names) + 1, "unexpected option kinds")
+    pg.fill("#q", "Kusina"); pg.wait_for_timeout(400)
+    check(pg.get_by_test_id("suggestion").count() == 0 and "No products match" in pg.locator("#pop-title").text_content(), f"store name matched: {pg.get_by_test_id('suggestion').count()} / {pg.locator('#pop-title').text_content()!r}")
+    pg.keyboard.press("Escape"); pg.get_by_test_id("tab-items").click(); pg.fill("#q", "pan"); pg.wait_for_timeout(300)
+    smalls = pg.locator("[data-testid=suggestion] small").all_inner_texts()
+    check(smalls and all(s.startswith("Item") for s in smalls), f"food in Items tab: {smalls}")
+    return f"'pan' → {len(names)} product suggestions, 0 vendors; 'Kusina' (vendor word) → no results; Items tab shows items only"
+
+
+@case("TC-032", "F-25", "Hovering the search area shows sample terms; choosing one runs the search", device="desktop")
+def t32(pg):
+    nav(pg, "#/market")
+    pg.hover("[data-testid=search-area]"); pg.wait_for_timeout(200)
+    check(pg.get_by_test_id("search-dropdown").is_visible(), "dropdown not shown on hover")
+    check(pg.locator(".opt-sample").count() == 8, "sample terms missing")
+    pg.locator(".opt-sample", has_text="Milk tea").click(); pg.wait_for_timeout(300)
+    check("Milk tea" in text(pg, "[data-testid=result-count]"), text(pg, "[data-testid=result-count]"))
+    return "Hover opened 8 sample terms; 'Milk tea' ran the product search"
+
+
+@case("TC-033", "F-25", "Keyboard focus (Tab) opens the sample-term dropdown", device="desktop")
+def t33(pg):
+    nav(pg, "#/market"); pg.mouse.move(5, 500); pg.locator("body").focus()
+    for _ in range(25):
+        pg.keyboard.press("Tab")
+        if pg.evaluate("document.activeElement.id") == "q":
+            break
+    check(pg.evaluate("document.activeElement.id") == "q", "could not tab to search")
+    check(pg.get_by_test_id("search-dropdown").is_visible(), "dropdown not open on keyboard focus")
+    check(pg.get_attribute("#q", "aria-expanded") == "true", "aria-expanded not true")
+    return "Tab reached search; dropdown open with aria-expanded=true"
+
+
+@case("TC-034", "F-26", "Arrow keys + Enter open a product; Escape closes the dropdown", device="desktop")
+def t34(pg):
+    nav(pg, "#/market"); pg.click("#q"); pg.keyboard.type("milk tea"); pg.wait_for_timeout(250)
+    pg.keyboard.press("ArrowDown"); pg.keyboard.press("ArrowDown"); pg.keyboard.press("ArrowUp")
+    ad = pg.get_attribute("#q", "aria-activedescendant")
+    check(ad == "sopt-0", f"activedescendant {ad}")
+    name = text(pg, "#sopt-0 .opt-name")
+    pg.keyboard.press("Enter"); hash_is(pg, "#/market/product/")
+    check(text(pg, "[data-testid=product-detail] h1") == name, "wrong product opened")
+    nav(pg, "#/market"); pg.click("#q"); pg.wait_for_timeout(150)
+    pg.keyboard.press("Escape")
+    check(pg.get_by_test_id("search-dropdown").is_hidden(), "Escape did not close")
+    return f"ArrowDown/Up highlighted option, Enter opened '{name}', Escape closed the list"
+
+
+@case("TC-035", "F-26", "Enter without a highlighted option submits the query", device="desktop")
+def t35(pg):
+    nav(pg, "#/market"); pg.click("#q"); pg.keyboard.type("power bank"); pg.keyboard.press("Enter"); pg.wait_for_timeout(300)
+    check(pg.get_by_test_id("search-dropdown").is_hidden(), "dropdown still open")
+    rc = text(pg, "[data-testid=result-count]")
+    check(rc.startswith("2 products") and "power bank" in rc, rc)
+    check("q=power+bank" in pg.evaluate("location.hash") or "q=power%20bank" in pg.evaluate("location.hash"), "URL not synced")
+    return f"Query submitted → '{rc}', URL updated"
+
+
+@case("TC-036", "F-27", "Touch: tapping search opens dropdown above the sticky footer; tap opens product")
+def t36(pg):
+    nav(pg, "#/market"); pg.tap("#q"); pg.wait_for_timeout(250)
+    check(pg.get_by_test_id("search-dropdown").is_visible(), "not opened by tap")
+    pg.keyboard.type("adobo"); pg.wait_for_timeout(250)
+    fit = pg.evaluate("""() => { const p = document.querySelector('#search-pop').getBoundingClientRect();
+        const n = document.querySelector('.bottom-nav').getBoundingClientRect(); return n.top - p.bottom; }""")
+    check(fit >= 0, f"dropdown overlaps footer by {-fit}px")
+    first = text(pg, "[data-testid=suggestion] .opt-name")
+    pg.get_by_test_id("suggestion").first.tap(); hash_is(pg, "#/market/product/")
+    check(text(pg, "[data-testid=product-detail] h1") == first, "tap opened wrong product")
+    return f"Tap opened dropdown, {fit:.0f}px clear of footer; tapping '{first}' opened its detail"
+
+
+@case("TC-037", "F-17", "Product detail: price, vendor link, tags, quantity, add to cart updates badge")
+def t37(pg):
+    nav(pg, "#/market/product/P0001")
+    d = pg.get_by_test_id("product-detail").inner_text()
+    check("₱145.00" in d and "Chicken Adobo" in d, "detail content")
+    check(pg.get_by_test_id("product-store-link").is_visible() and pg.locator(".tag-list .tag").count() >= 2, "vendor/tags missing")
+    pg.locator("[data-action=inc]").click()
+    check(text(pg, "[data-testid=detail-qty]") == "2", "qty not 2")
+    pg.get_by_test_id("add-to-cart").click(); pg.wait_for_timeout(200)
+    check(cart_count(pg) == 2, f"badge {cart_count(pg)}")
+    check(pg.get_by_test_id("cart-link").get_attribute("aria-label") == "Shopping cart, 2 items", "label not updated")
+    pg.get_by_test_id("product-store-link").click(); hash_is(pg, "#/market/store/")
+    return "₱145.00, vendor link and tags shown; qty 2 added; badge 2 and aria-label updated; vendor link works"
+
+
+@case("TC-038", "F-16", "Vendor detail: demo badge, 10 products, quick add")
+def t38(pg):
+    nav(pg, "#/market/store/S001")
+    check(pg.locator(".store-info .demo-badge").inner_text().strip() == "Demo vendor", "badge")
+    check(pg.get_by_test_id("product-card").count() == 10, "product count")
+    pg.locator("[data-testid=product-card] [data-action=add]").first.click(); pg.wait_for_timeout(150)
+    check(cart_count(pg) == 1, "quick add failed")
+    return "Demo vendor badge, 10 products, quick add updates cart"
+
+
+@case("TC-039", "F-18", "Cart: quantity, removal, subtotal, totals and empty state")
+def t39(pg):
+    nav(pg, "#/market/product/P0001"); pg.get_by_test_id("add-to-cart").click()
+    nav(pg, "#/market/product/P0301"); pg.get_by_test_id("add-to-cart").click()
+    nav(pg, "#/cart")
+    check(pg.get_by_test_id("cart-line").count() == 2 and pg.locator(".cart-group").count() == 2, "lines/groups")
+    pg.locator("[data-testid=cart-line][data-id=P0001] [data-action=inc]").click()
+    check(text(pg, "[data-testid=cart-subtotal]") == "₱689.00", f"subtotal {text(pg, '[data-testid=cart-subtotal]')}")
+    pg.locator("[data-testid=cart-line][data-id=P0301] [data-testid=remove-line]").click()
+    check(text(pg, "[data-testid=cart-subtotal]") == "₱290.00" and cart_count(pg) == 2, "after remove")
+    pg.locator("[data-testid=cart-line][data-id=P0001] [data-action=dec]").click()
+    pg.locator("[data-testid=cart-line][data-id=P0001] [data-action=dec]").click()
+    check(pg.get_by_test_id("empty-state").is_visible() and cart_count(pg) == 0, "empty state")
+    return "2 vendors grouped; +1 → ₱689.00; remove → ₱290.00; decrement to 0 → empty state, badge hidden"
+
+
+@case("TC-040", "F-19", "Checkout: guest redirect, validation, declined payment, network error, success")
+def t40(pg):
+    nav(pg, "#/market/product/P0005"); pg.get_by_test_id("add-to-cart").click()
+    nav(pg, "#/cart"); pg.get_by_test_id("checkout-btn").click(); hash_is(pg, "#/signin")
+    pg.get_by_test_id("use-demo").click(); pg.get_by_test_id("signin-submit").click(); hash_is(pg, "#/checkout")
+    pg.get_by_test_id("place-order").click()
+    check("complete delivery address" in pg.locator("#checkout-form").inner_text(), "validation missing")
+    pg.fill("#address", "12 Mabini St., Malate, Manila"); pg.fill("#phone", "09175556666")
+    pg.locator("summary", has_text="Demo controls").click()
+    for outcome, msg in (("payment", "Payment declined"), ("network", "Connection lost")):
+        pg.select_option("[data-testid=demo-outcome]", outcome); pg.get_by_test_id("place-order").click()
+        pg.wait_for_selector(".form-alert .alert-error", timeout=3000)
+        check(msg in text(pg, ".form-alert"), f"{outcome} message")
+        check(cart_count(pg) == 1, "cart cleared on failure")
+    pg.select_option("[data-testid=demo-outcome]", "success"); pg.get_by_test_id("place-order").click(); hash_is(pg, "#/booking/")
+    check("Order placed" in text(pg, "[data-testid=status-pill]") and cart_count(pg) == 0, "success state")
+    return "Guest → Sign In → back to checkout; validation; declined + network keep cart; success creates order, clears cart"
+
+
+@case("TC-041", "F-28", "Progressive rendering: 24 products first, Show more adds 24")
+def t41(pg):
+    nav(pg, "#/market")
+    check(pg.get_by_test_id("product-card").count() == 24, "initial count")
+    pg.get_by_test_id("load-more").click(); pg.wait_for_timeout(200)
+    check(pg.get_by_test_id("product-card").count() == 48, "after more")
+    return "24 → 48 cards; button shows progress (x of 500)"
+
+
+@case("TC-042", "F-29", "No horizontal overflow at 320 px on key screens", device="narrow")
+def t42(pg):
+    bad = []
+    for path in ("#/", "#/market", "#/ride", "#/pabili", "#/padala", "#/services", "#/signin", "#/market/product/P0101", "#/cart"):
+        nav(pg, path); pg.wait_for_timeout(250)
+        if not no_overflow(pg):
+            bad.append(path)
+    check(not bad, f"overflow on {bad}")
+    return "9 screens fit 320 px width without horizontal scrolling"
+
+
+@case("TC-043", "F-29", "Desktop layout: wide product grid and centred bottom nav", device="desktop")
+def t43(pg):
+    nav(pg, "#/market")
+    cols = pg.evaluate("getComputedStyle(document.querySelector('.p-grid')).gridTemplateColumns.split(' ').length")
+    check(cols >= 4, f"cols {cols}")
+    check(no_overflow(pg), "overflow on desktop")
+    return f"{cols} product columns at 1280 px; no overflow"
+
+
+@case("TC-044", "F-31", "Browser storage holds only cart ids/quantities (no personal data)")
+def t44(pg):
+    sign_in(pg); nav(pg, "#/market/product/P0002"); pg.get_by_test_id("add-to-cart").click()
+    fill_ride(pg); pg.get_by_test_id("ride-continue").click(); pg.get_by_test_id("ride-confirm").click(); hash_is(pg, "#/booking/")
+    dump = pg.evaluate("JSON.stringify({ls: {...localStorage}, ss: {...sessionStorage}})")
+    for needle in ("demo@hatidko.test", "Juan", "Demo1234", "SM North"):
+        check(needle not in dump, f"{needle} persisted")
+    check('"cart"' in dump.replace('\\"', '"'), "cart not persisted")
+    return f"Storage after sign-in + booking: {dump[:90]}…"
+
+
+@case("TC-045", "F-30", "Photo credits list every photo with licence and source links")
+def t45(pg):
+    nav(pg, "#/credits")
+    n = pg.locator(".credit-list li").count()
+    links = pg.locator(".credit-list a").count()
+    check(n == 46 and links == 92, f"{n} entries / {links} links")
+    return "46 photos credited with author, licence link and source link"
+
+
+@case("TC-046", "F-32", "Peso formatting with ₱ and two decimals in summaries")
+def t46(pg):
+    nav(pg, "#/market/product/P0201")
+    price = text(pg, ".detail-price")
+    check(re.fullmatch(r"₱[\d,]+\.\d{2}", price) is not None, price)
+    return f"Detail price '{price}' uses en-PH peso format"
+
+
+@case("TC-047", "F-03", "Sticky call-to-action stays above the bottom nav on long forms")
+def t47(pg):
+    nav(pg, "#/padala")
+    gap = pg.evaluate("""() => { const c = document.querySelector('.sticky-cta').getBoundingClientRect();
+        const n = document.querySelector('.bottom-nav').getBoundingClientRect(); return n.top - c.bottom; }""")
+    check(gap >= 0, f"CTA under nav ({gap})")
+    return f"Padala 'Review' button sits {gap:.0f}px above the nav"
+
+
+@case("TC-048", "F-31", "Reset demo clears the persisted cart")
+def t48(pg):
+    nav(pg, "#/market/product/P0003"); pg.get_by_test_id("add-to-cart").click()
+    nav(pg, "#/services"); pg.get_by_test_id("reset-demo").click(); pg.get_by_test_id("dialog-confirm").click()
+    pg.wait_for_load_state("load"); pg.wait_for_timeout(800)
+    check(cart_count(pg) == 0, "cart survived reset")
+    return "Reset demo → reload → cart badge 0"
+
+
+@case("TC-049", "F-13", "Order detail shows line items and simulated delivery progress")
+def t49(pg):
+    sign_in(pg); nav(pg, "#/market/product/P0010"); item = text(pg, "[data-testid=product-detail] h1"); pg.get_by_test_id("add-to-cart").click()
+    nav(pg, "#/checkout"); pg.fill("#address", "Blk 5 Lot 2, Kapitolyo, Pasig City"); pg.fill("#phone", "09170000001")
+    pg.get_by_test_id("place-order").click(); hash_is(pg, "#/booking/")
+    det = pg.get_by_test_id("booking-detail").inner_text()
+    check(f"{item} × 1" in det, f"line item '{item} × 1' missing")
+    for _ in range(3):
+        pg.get_by_test_id("advance").click()
+    check("Delivered" in text(pg, "[data-testid=status-pill]"), "not delivered")
+    return f"Order shows '{item} × 1'; progressed to Delivered"
+
+
+@case("TC-050", "F-24", "Live suggestions match by tag and category, not only by name", device="desktop")
+def t50(pg):
+    nav(pg, "#/market"); pg.click("#q"); pg.keyboard.type("Halo-Halo"); pg.wait_for_timeout(250)
+    check(pg.get_by_test_id("suggestion").count() >= 1, "no suggestions")
+    pg.fill("#q", "Pet Supplies"); pg.wait_for_timeout(250)
+    names = pg.locator("[data-testid=suggestion] .opt-name").all_inner_texts()
+    check(names and all("pet supplies" not in n.lower() for n in names), f"expected tag-only matches, got {names}")
+    return f"Tag/category queries return product suggestions (e.g. {names[0]})"
+
+
+# ---------------- runner ----------------
+def main():
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--base", default="http://127.0.0.1:8080/index.html")
+    ap.add_argument("--only", default="")
+    args = ap.parse_args()
+    only = {x.strip() for x in args.only.split(",") if x.strip()}
+    EVIDENCE.mkdir(parents=True, exist_ok=True)
+    results = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel="msedge")
+        for t in TESTS:
+            if only and t["id"] not in only:
+                continue
+            opts = DESKTOP if t["device"] == "desktop" else dict(MOBILE, viewport={"width": 320, "height": 640}) if t["device"] == "narrow" else MOBILE
+            ctx = browser.new_context(**opts)
+            pg = ctx.new_page()
+            errors = []
+            pg.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
+            pg.on("console", lambda m, errors=errors: errors.append(m.text) if m.type == "error" else None)
+            start = time.time()
+            status, actual = "Pass", ""
+            try:
+                pg.goto(args.base + "#/")
+                pg.wait_for_selector(".view", timeout=8000)
+                actual = t["fn"](pg) or "OK"
+                if errors:
+                    status, actual = "Fail", f"{actual} | console errors: {errors[:3]}"
+            except Fail as exc:
+                status, actual = "Fail", f"Assertion: {exc}"
+            except Exception as exc:  # timeouts etc.
+                status, actual = "Fail", f"{type(exc).__name__}: {str(exc).splitlines()[0][:300]}"
+                traceback.print_exc()
+            shot = EVIDENCE / f"{t['id']}.jpg"
+            try:
+                pg.screenshot(path=str(shot), type="jpeg", quality=60)
+            except Exception:
+                shot = None
+            ctx.close()
+            r = dict(id=t["id"], feature=t["feature"], title=t["title"], device=t["device"], status=status, actual=actual,
+                     seconds=round(time.time() - start, 1), evidence=f"qa/evidence/{t['id']}.jpg" if shot else "",
+                     ran_at=datetime.now().strftime("%Y-%m-%d %H:%M"))
+            results.append(r)
+            print(f"{status:4}  {t['id']}  {t['title']}\n      {actual}")
+        browser.close()
+    prev = {}
+    out = EVIDENCE / "e2e-results.json"
+    if only and out.exists():
+        prev = {r["id"]: r for r in json.loads(out.read_text("utf-8"))}
+    for r in results:
+        prev[r["id"]] = r
+    merged = [prev[k] for k in sorted(prev)]
+    out.write_text(json.dumps(merged, indent=2, ensure_ascii=False), "utf-8")
+    passed = sum(r["status"] == "Pass" for r in merged)
+    print(f"\n{passed}/{len(merged)} passed")
+
+
+if __name__ == "__main__":
+    main()

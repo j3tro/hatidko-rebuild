@@ -1,0 +1,168 @@
+import { html, icon, raw } from '../core/html.js';
+import { peso, plural } from '../core/format.js';
+import { productCard, storeCard, emptyState, pageHead, img, summaryRows, field, demoOutcome } from './components.js';
+import { paymentField, placesDatalist } from './booking-shared.js';
+
+export const TABS = [['all', 'All'], ['food', 'Food'], ['items', 'Items']];
+
+export function marketView(s) {
+  return html`<section class="market" data-testid="marketplace">
+    <div class="market-head">
+      <form class="search" id="search-form" role="search" data-testid="search-area">
+        <div class="search-box">
+          ${icon('search', 'search-ico')}
+          <label class="sr-only" for="q">Search products</label>
+          <input id="q" name="q" type="search" value="${s.q}" placeholder="${s.tab === 'items' ? 'Search items, e.g. power bank' : s.tab === 'food' ? 'Search food, e.g. chicken adobo' : 'Search food and items'}"
+            role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-list" autocomplete="off" enterkeyhint="search" data-testid="search-input">
+          <button type="button" class="icon-btn clear-q" data-action="clear-q" aria-label="Clear search" ${s.q ? '' : raw('hidden')}>${icon('x')}</button>
+          <button type="submit" class="btn btn-accent btn-sm search-go">Search</button>
+        </div>
+        <div class="search-pop" id="search-pop" hidden data-testid="search-dropdown">
+          <p class="pop-title" id="pop-title"></p>
+          <ul role="listbox" id="search-list" aria-labelledby="pop-title"></ul>
+        </div>
+      </form>
+      <div class="tabs" role="tablist" aria-label="Product type">${TABS.map(([k, l]) => html`
+        <button type="button" role="tab" class="tab ${s.tab === k ? 'active' : ''}" aria-selected="${s.tab === k}" data-action="tab" data-tab="${k}" data-testid="tab-${k}">${l}</button>`)}
+      </div>
+    </div>
+    <div class="filters" id="filters">${filtersView(s)}</div>
+    <div id="results" aria-live="polite">${raw('')}</div>
+  </section>`;
+}
+
+export function filtersView(s) {
+  const groups = s.tab === 'all'
+    ? [['Food', s.categories.filter((c) => c.type === 'food')], ['Items', s.categories.filter((c) => c.type === 'item')]]
+    : [[s.tab === 'food' ? 'Food' : 'Items', s.categories]];
+  return html`
+  <div class="cat-row scroll-x" role="group" aria-label="Categories">
+    <button type="button" class="cat ${!s.cat ? 'active' : ''}" data-action="cat" data-cat="" aria-pressed="${!s.cat}">${icon('grid')}All categories</button>
+    ${groups.map(([label, cats]) => html`<span class="cat-group" aria-hidden="true">${label}</span>${cats.map((c) => html`
+      <button type="button" class="cat ${s.cat === c.key ? 'active' : ''}" data-action="cat" data-cat="${c.key}" aria-pressed="${s.cat === c.key}" data-testid="cat-${c.key}">${icon(c.icon)}${c.label}</button>`)}`)}
+  </div>
+  <div class="tag-filter">
+    <label for="tag-input" class="tag-label">${icon('tag')} Tags <small class="muted">${s.tab === 'all' ? '(food and item tags)' : s.tab === 'food' ? '(food tags)' : '(item tags)'}</small></label>
+    <div class="tag-picker">
+      <div class="tag-field" data-testid="tag-field">
+        ${s.tags.map((t) => html`<button type="button" class="tag-chip" data-action="remove-tag" data-tag="${t}" aria-label="${`Remove tag ${t}`}">${t}${icon('x')}</button>`)}
+        <input id="tag-input" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="tag-list" autocomplete="off"
+          placeholder="${s.tags.length ? 'Add another tag' : 'Type a tag, e.g. Spicy Food'}" data-testid="tag-input">
+      </div>
+      <div class="tag-pop" hidden><ul role="listbox" id="tag-list" aria-label="Tag suggestions"></ul></div>
+    </div>
+  </div>`;
+}
+
+export function resultsView({ s, list, shown, stores, getStore, qtyOf, featured }) {
+  const active = [s.q && `“${s.q}”`, s.cat && s.catLabel, ...s.tags].filter(Boolean);
+  const filtered = active.length > 0;
+  return html`
+  <div class="result-bar">
+    <p data-testid="result-count"><strong>${plural(list.length, 'product')}</strong>${filtered ? html` for ${active.join(' · ')}` : html` in ${s.tab === 'all' ? 'All' : s.tab === 'food' ? 'Food' : 'Items'}`}</p>
+    <div class="result-tools">
+      <label class="sr-only" for="sort">Sort products</label>
+      <select id="sort" data-action="sort">${[['relevance', 'Best match'], ['popular', 'Most popular'], ['price-asc', 'Price: low to high'], ['price-desc', 'Price: high to low']].map(([v, l]) => html`<option value="${v}" ${s.sort === v ? raw('selected') : ''}>${l}</option>`)}</select>
+      ${filtered ? html`<button type="button" class="btn btn-ghost btn-sm" data-action="clear-all" data-testid="clear-filters">Clear filters</button>` : ''}
+    </div>
+  </div>
+  ${s.tags.length > 1 ? html`<p class="hint pad">Showing products that have all selected tags.</p>` : ''}
+  ${!filtered && featured.length ? html`<section class="section"><div class="section-head"><h2>Demo vendors</h2><span class="muted">${stores} stores</span></div>
+    <div class="h-scroll" role="list">${featured.map((st) => html`<div role="listitem">${storeCard(st)}</div>`)}</div></section>` : ''}
+  ${list.length
+    ? html`<div class="p-grid" data-testid="product-grid">${list.slice(0, shown).map((p) => productCard(p, getStore(p.vendorId), qtyOf(p.id)))}</div>
+      ${shown < list.length ? html`<div class="load-more"><button type="button" class="btn btn-soft" data-action="more" data-testid="load-more">Show more <span class="muted">(${shown} of ${list.length})</span></button></div>` : html`<p class="end-note">You've seen all ${plural(list.length, 'product')}.</p>`}`
+    : emptyState({ title: 'No products match', body: 'Try a different word, remove a tag, or switch to All.', action: html`<button type="button" class="btn btn-primary" data-action="clear-all">Reset filters</button>` })}`;
+}
+
+export function productView(p, store, qty, more, getStore, qtyOf) {
+  return html`<div class="detail" data-testid="product-detail">
+    <div class="detail-media">${img(p.image, p.name, 'detail-img')}
+      <button type="button" class="icon-btn float-back" data-action="back" aria-label="Back">${icon('back')}</button>
+      <span class="p-type ${p.type}">${p.type === 'food' ? 'Food' : 'Item'}</span></div>
+    <div class="detail-body">
+      <h1>${p.name}</h1>
+      <p class="detail-price">${peso(p.price)}</p>
+      <p class="detail-meta">${icon('star')} ${p.rating.toFixed(1)} · ${p.sold.toLocaleString('en-PH')} sold · ${p.categoryLabel}</p>
+      <a class="store-chip" href="#/market/store/${store.id}" data-testid="product-store-link">${img(store.photo, '', 'mini')}<span><strong>${store.name}</strong><small>Demo vendor · ${store.area}</small></span>${icon('chev')}</a>
+      <p>${p.description}</p>
+      <div class="tag-list">${p.tags.map((t) => html`<a class="tag" href="#/market?tab=${p.type === 'food' ? 'food' : 'items'}&tags=${encodeURIComponent(t)}">#${t}</a>`)}</div>
+      ${!p.available ? html`<div class="alert alert-error" role="status">This product is sold out right now.</div>` : !store.isOpen ? html`<div class="alert alert-info" role="status">${store.name} is closed. You can still browse.</div>` : ''}
+      ${p.available && store.isOpen ? html`<div class="buy-bar">
+        <div class="stepper" role="group" aria-label="Quantity">
+          <button type="button" class="icon-btn" data-action="dec" aria-label="Decrease quantity">${icon('minus')}</button>
+          <output id="qty" aria-live="polite" data-testid="detail-qty">1</output>
+          <button type="button" class="icon-btn" data-action="inc" aria-label="Increase quantity">${icon('plus')}</button>
+        </div>
+        <button type="button" class="btn btn-accent btn-lg grow" data-action="add-detail" data-testid="add-to-cart">${icon('cart')} Add to cart</button>
+      </div>
+      ${qty ? html`<p class="hint">${qty} already in your cart. <a href="#/cart">View cart</a></p>` : ''}` : ''}
+    </div>
+  </div>
+  <section class="section"><div class="section-head"><h2>More from ${store.name}</h2><a href="#/market/store/${store.id}">Visit store</a></div>
+    <div class="p-grid">${more.map((m) => productCard(m, getStore(m.vendorId), qtyOf(m.id)))}</div></section>`;
+}
+
+export function storeView(store, products, getStore, qtyOf) {
+  return html`<div class="store-hero" data-testid="store-detail">${img(store.photo, `${store.name} storefront (representative photo)`, 'store-img')}
+    <button type="button" class="icon-btn float-back" data-action="back" aria-label="Back">${icon('back')}</button></div>
+  <section class="store-info card">
+    <span class="demo-badge inline">Demo vendor</span>
+    <h1>${store.name}</h1>
+    <p class="muted">${store.categoryLabel} · ${store.area}</p>
+    <ul class="store-stats">
+      <li>${icon('star')}<strong>${store.rating}</strong><small>${store.reviews} reviews</small></li>
+      <li>${icon('clock')}<strong>${store.etaMin}–${store.etaMin + 10}</strong><small>minutes</small></li>
+      <li>${icon('ride')}<strong>${peso(store.deliveryFee)}</strong><small>delivery</small></li>
+      <li>${icon('store')}<strong class="${store.isOpen ? 'ok' : 'warn'}">${store.isOpen ? 'Open' : 'Closed'}</strong><small>today</small></li>
+    </ul>
+  </section>
+  <section class="section"><div class="section-head"><h2>${products.length} products</h2></div>
+    <div class="p-grid">${products.map((p) => productCard(p, getStore(p.vendorId), qtyOf(p.id)))}</div></section>`;
+}
+
+export function cartView(sum) {
+  if (!sum.count) {
+    return html`${pageHead('Your cart', { back: '#/market' })}${emptyState({ iconName: 'cart', title: 'Your cart is empty', body: 'Browse the marketplace and add food or items.', action: html`<a class="btn btn-primary" href="#/market">Start shopping</a>` })}`;
+  }
+  return html`${pageHead('Your cart', { sub: plural(sum.count, 'item'), back: '#/market' })}
+  <div class="stack" data-testid="cart">
+    ${sum.groups.map((g) => html`<section class="card cart-group">
+      <a class="cart-store" href="#/market/store/${g.store.id}">${icon('store')}<strong>${g.store.name}</strong><span class="demo-badge inline">Demo vendor</span></a>
+      <ul class="cart-lines">${g.lines.map((l) => html`<li class="cart-line" data-testid="cart-line" data-id="${l.product.id}">
+        ${img(l.product.image, '', 'cart-img')}
+        <div class="cl-main"><a href="#/market/product/${l.product.id}">${l.product.name}</a><small>${peso(l.product.price)} each</small>
+          <div class="stepper sm" role="group" aria-label="${`Quantity for ${l.product.name}`}">
+            <button type="button" class="icon-btn" data-action="dec" data-id="${l.product.id}" aria-label="${l.qty === 1 ? `Remove ${l.product.name}` : `Decrease ${l.product.name}`}">${icon(l.qty === 1 ? 'trash' : 'minus')}</button>
+            <output data-testid="line-qty">${l.qty}</output>
+            <button type="button" class="icon-btn" data-action="inc" data-id="${l.product.id}" aria-label="${`Increase ${l.product.name}`}">${icon('plus')}</button>
+          </div></div>
+        <div class="cl-side"><strong>${peso(l.total)}</strong><button type="button" class="link-btn" data-action="remove" data-id="${l.product.id}" data-testid="remove-line">Remove</button></div>
+      </li>`)}</ul>
+      <p class="cart-sub">Subtotal <strong>${peso(g.subtotal)}</strong> · Delivery ${peso(g.store.deliveryFee)}</p>
+    </section>`)}
+    <section class="card">${summaryRows([['Subtotal', html`<span data-testid="cart-subtotal">${peso(sum.subtotal)}</span>`], [`Delivery (${plural(sum.groups.length, 'store')})`, peso(sum.delivery)], ['Service fee', peso(sum.service)]], 'Total', sum.total)}</section>
+    <div class="sticky-cta"><button type="button" class="btn btn-ghost" data-action="clear-cart">Clear</button><a class="btn btn-primary btn-lg grow" href="#/checkout" data-testid="checkout-btn">Checkout · ${peso(sum.total)}</a></div>
+  </div>`;
+}
+
+export function checkoutView(sum, session) {
+  return html`${pageHead('Checkout', { back: '#/cart' })}
+  <form id="checkout-form" class="stack" novalidate data-testid="checkout-form">
+    <section class="card">
+      <h2 class="card-title">Deliver to</h2>
+      ${field({ id: 'address', label: 'Delivery address', placeholder: 'House no., street, barangay, city', required: true, attrs: 'list="places" autocomplete="off"' })}
+      ${field({ id: 'phone', label: 'Mobile number for the rider', type: 'tel', placeholder: '09XXXXXXXXX', required: true, attrs: 'inputmode="tel" autocomplete="tel"' })}
+      ${field({ id: 'notes', label: 'Notes (optional)', placeholder: 'Landmark, gate color, cutlery…', textarea: true })}
+      ${placesDatalist()}
+    </section>
+    <section class="card">${paymentField('cash')}</section>
+    <section class="card"><h2 class="card-title">Order summary</h2>
+      ${summaryRows([...sum.groups.map((g) => [g.store.name, `${plural(g.lines.reduce((n, l) => n + l.qty, 0), 'item')} · ${peso(g.subtotal)}`]), ['Delivery', peso(sum.delivery)], ['Service fee', peso(sum.service)]], 'Total to pay', sum.total)}
+      <p class="hint">Ordering as ${session.firstName} ${session.lastName}. This is a mock checkout. No payment is processed.</p>
+    </section>
+    ${demoOutcome('outcome', ['success', 'payment', 'network'])}
+    <div class="form-alert" aria-live="assertive"></div>
+    <div class="sticky-cta"><button class="btn btn-primary btn-block btn-lg" type="submit" data-testid="place-order">Place order · ${peso(sum.total)}</button></div>
+  </form>`;
+}

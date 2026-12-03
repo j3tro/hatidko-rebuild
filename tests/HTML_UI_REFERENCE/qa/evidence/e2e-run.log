@@ -1,0 +1,102 @@
+Pass  TC-001  Guest top bar shows Sign In, Sign Up and labelled cart icon at top right
+      Sign In / Sign Up / cart at top right; cart aria-label 'Shopping cart, 0 items'
+Pass  TC-002  Sticky bottom nav has 5 services, shows active item and never hides content
+      5 items in order, active state set, last control clears the nav by 36px
+Pass  TC-003  Sign-up validation: required fields, contact format, password rules, terms
+      Empty submit shows 5+ errors; bad contact, short password and mismatch flagged
+Pass  TC-004  Sign-up rejects an already registered email or mobile
+      Duplicate contact shows 'An account with that email or mobile number already exists.'
+Pass  TC-005  Valid sign-up (mobile number) leads to Sign In with notice, then signs in by mobile
+      Sign-up OK → Sign In with notice + prefilled mobile → signed in as Maria
+Pass  TC-006  Sign-in errors: bad format and wrong password
+      Format error inline; wrong password shows 'Invalid email or password.' and clears password
+Pass  TC-007  Sign-in simulated network failure shows a recoverable error
+      Simulated network error alert shown; user stays signed out and can retry
+Pass  TC-008  Signed-in top bar shows Sign Out and cart; Sign Out returns to guest state
+      Signed-in: Sign Out + cart; after Sign Out: Sign In + Sign Up + toast
+Pass  TC-009  Guest confirming a ride is sent to Sign In and returned to the ride review
+      Redirected to Sign In with hint, returned to ride review with draft intact
+Pass  TC-010  Customer Home: service tiles, search shortcut, recent activity
+      5 tiles, guest CTA, 3 recent bookings after sign-in, search shortcut focuses marketplace search
+Pass  TC-011  Ride validation: required, identical places, passenger limit
+      Required, same-place and Motorcycle 1-passenger limit errors shown
+Pass  TC-012  Ride happy path: fares, review, confirm, simulated trip status
+      Car fare ₱202.00 matches review; booking created; status advanced to 'Rider is on the way' with rider card
+Pass  TC-013  Ride 'No rider found' outcome offers retry
+      No rider found + 90 s message shown; Retry returns to 'Finding you a rider'
+Pass  TC-014  Ride network failure keeps the customer on review with a retry
+      Error alert, still on review, button reads 'Try again'
+Pass  TC-015  Pabili validation: empty list, GCash needs budget, budget max ₱2,000
+      Empty list, GCash-without-budget and >₱2,000 errors shown (legacy rules)
+Pass  TC-016  Pabili list allows at most 10 items
+      10 rows max; Add item disabled; counter 10/10
+Pass  TC-017  Pabili happy path with ₱30 service fee and confirmation
+      Review lists 2 items + ₱30.00 fee; Pabili booking created with status 'Finding a rider'
+Pass  TC-018  Padala validation: phones, recipient, description, weight
+      Address, mobile, description and weight (incl. 20 kg max) errors shown
+Pass  TC-019  Padala happy path: charges, confirm, tracking to delivered, rating
+      Charges show size/weight/fragile; tracking reached 'Parcel delivered'; 5-star rating saved
+Pass  TC-020  Other Services: legacy services listed, proposals labelled 'Demo concept'
+      6 legacy-derived services + 2 services labelled 'Demo concept'
+Pass  TC-021  Wallet top-up: validation, pending, approved balance
+      Validation OK; top-up pending then approved; balance ₱250.00 → ₱450.00
+Pass  TC-022  Track a delivery link by code (public) and unknown-code error
+      PD-SEED2 shows 'Parcel delivered' without sign-in; unknown code shows error
+Pass  TC-023  History filters, detail view and cancel with confirmation
+      4 rows (3 seeded + new); Active=1; detail opens; cancel dialog → Cancelled; service filter works
+Pass  TC-024  Seed data: 50 stores, 500 products (300 food/200 items), unique IDs, valid vendors, images load
+      50 stores / 500 products (300 food, 200 items); IDs unique; vendors valid; 46 image files load
+Pass  TC-025  Marketplace opens on All tab with 500 products
+      All tab selected by default; '500 products in All'
+Pass  TC-026  Food and Items tabs have their own categories; All labels both groups
+      All shows FOOD/ITEMS groups; Food=300 with 10 food categories; Items=200 with 10 item categories
+Pass  TC-027  Category filter narrows results
+      Pizza & Pasta → 30 products; chip aria-pressed=true
+Pass  TC-028  Tag input: Enter adds chip, click/Backspace removes, Clear filters resets
+      Spicy Food chip (17), + Pork (4); Backspace & chip click remove; Clear filters back to 300
+Pass  TC-029  Switching tabs drops tags that do not belong to the new tab
+      Item tag removed on switching to Food, with explanatory toast
+Pass  TC-030  Search + tab + tag combine; no-match empty state resets
+      'chicken' + Food + Rice Meals → 12 products; 'zzzqqq' → empty state; Reset filters → 300
+Pass  TC-031  Suggestions contain products only, never vendors, and respect the tab
+      'pan' → 8 product suggestions, 0 vendors; 'Kusina' (vendor word) → no results; Items tab shows items only
+Pass  TC-032  Hovering the search area shows sample terms; choosing one runs the search
+      Hover opened 8 sample terms; 'Milk tea' ran the product search
+Pass  TC-033  Keyboard focus (Tab) opens the sample-term dropdown
+      Tab reached search; dropdown open with aria-expanded=true
+Pass  TC-034  Arrow keys + Enter open a product; Escape closes the dropdown
+      ArrowDown/Up highlighted option, Enter opened 'Wintermelon Milk Tea', Escape closed the list
+Pass  TC-035  Enter without a highlighted option submits the query
+      Query submitted → '2 products for “power bank”', URL updated
+Pass  TC-036  Touch: tapping search opens dropdown above the sticky footer; tap opens product
+      Tap opened dropdown, 248px clear of footer; tapping 'Adobo Flakes Silog' opened its detail
+Pass  TC-037  Product detail: price, vendor link, tags, quantity, add to cart updates badge
+      ₱145.00, vendor link and tags shown; qty 2 added; badge 2 and aria-label updated; vendor link works
+Pass  TC-038  Vendor detail: demo badge, 10 products, quick add
+      Demo vendor badge, 10 products, quick add updates cart
+Pass  TC-039  Cart: quantity, removal, subtotal, totals and empty state
+      2 vendors grouped; +1 → ₱689.00; remove → ₱290.00; decrement to 0 → empty state, badge hidden
+Pass  TC-040  Checkout: guest redirect, validation, declined payment, network error, success
+      Guest → Sign In → back to checkout; validation; declined + network keep cart; success creates order, clears cart
+Pass  TC-041  Progressive rendering: 24 products first, Show more adds 24
+      24 → 48 cards; button shows progress (x of 500)
+Pass  TC-042  No horizontal overflow at 320 px on key screens
+      9 screens fit 320 px width without horizontal scrolling
+Pass  TC-043  Desktop layout: wide product grid and centred bottom nav
+      5 product columns at 1280 px; no overflow
+Pass  TC-044  Browser storage holds only cart ids/quantities (no personal data)
+      Storage after sign-in + booking: {"ls":{"hatidko-demo:v1":"{\"cart\":[{\"id\":\"P0002\",\"qty\":1}]}"},"ss":{}}…
+Pass  TC-045  Photo credits list every photo with licence and source links
+      46 photos credited with author, licence link and source link
+Pass  TC-046  Peso formatting with ₱ and two decimals in summaries
+      Detail price '₱494.00' uses en-PH peso format
+Pass  TC-047  Sticky call-to-action stays above the bottom nav on long forms
+      Padala 'Review' button sits 8px above the nav
+Pass  TC-048  Reset demo clears the persisted cart
+      Reset demo → reload → cart badge 0
+Pass  TC-049  Order detail shows line items and simulated delivery progress
+      Order shows 'Chicken Tinola × 1'; progressed to Delivered
+Pass  TC-050  Live suggestions match by tag and category, not only by name
+      Tag/category queries return product suggestions (e.g. Adult Dog Food 3kg)
+
+50/50 passed

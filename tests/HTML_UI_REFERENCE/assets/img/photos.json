@@ -1,0 +1,370 @@
+{
+  "food-filipino-1": {
+    "file": "assets/img/food-filipino-1.jpg",
+    "title": "File:Chicken adobo.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Chicken_adobo.jpg",
+    "author": "dbgg1979 on flickr",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "food-filipino-2": {
+    "file": "assets/img/food-filipino-2.jpg",
+    "title": "File:Sinigang na Baboy.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Sinigang_na_Baboy.jpg",
+    "author": "??? ??? from San Francisco, California, USA",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "food-grill-1": {
+    "file": "assets/img/food-grill-1.jpg",
+    "title": "File:Sinugba (Inihaw na liempo) - grilled pork belly, Philippines with dipping sauce.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Sinugba_(Inihaw_na_liempo)_-_grilled_pork_belly,_Philippines_with_dipping_sauce.jpg",
+    "author": "Obsidian Soul",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "food-grill-2": {
+    "file": "assets/img/food-grill-2.jpg",
+    "title": "File:Chicken inasal (Philippines).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Chicken_inasal_(Philippines).jpg",
+    "author": "Obsidian Soul",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "food-noodles-1": {
+    "file": "assets/img/food-noodles-1.jpg",
+    "title": "File:Pancit Ilonggo Style - 12110089845.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Pancit_Ilonggo_Style_-_12110089845.jpg",
+    "author": "pulaw",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "food-noodles-2": {
+    "file": "assets/img/food-noodles-2.jpg",
+    "title": "File:LaPazBatchoy.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:LaPazBatchoy.jpg",
+    "author": "Heidigutierrez",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0"
+  },
+  "food-burgers-1": {
+    "file": "assets/img/food-burgers-1.jpg",
+    "title": "File:Cheeseburger with onions at Hatfield Heath Festival 2017.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Cheeseburger_with_onions_at_Hatfield_Heath_Festival_2017.jpg",
+    "author": "Acabashi",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "food-burgers-2": {
+    "file": "assets/img/food-burgers-2.jpg",
+    "title": "File:Club-sandwich.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Club-sandwich.jpg",
+    "author": "Memm",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0"
+  },
+  "food-pizza-1": {
+    "file": "assets/img/food-pizza-1.jpg",
+    "title": "File:Vegetarian Pizza.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Vegetarian_Pizza.jpg",
+    "author": "Petar Milošević",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "food-pizza-2": {
+    "file": "assets/img/food-pizza-2.jpg",
+    "title": "File:Filipino-style Spaghetti, Jul 2024.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Filipino-style_Spaghetti,_Jul_2024.jpg",
+    "author": "Ralff Nestor Nacor",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "food-bakery-1": {
+    "file": "assets/img/food-bakery-1.jpg",
+    "title": "File:Pinoy Pandesal.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Pinoy_Pandesal.jpg",
+    "author": "Jessartcam",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "food-bakery-2": {
+    "file": "assets/img/food-bakery-2.jpg",
+    "title": "File:Bibingka (Philippines).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Bibingka_(Philippines).jpg",
+    "author": "Obsidian Soul",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "food-desserts-2": {
+    "file": "assets/img/food-desserts-2.jpg",
+    "title": "File:Homemade Flan.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Homemade_Flan.jpg",
+    "author": "Cary Bass",
+    "license": "CC BY-SA 2.5",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5"
+  },
+  "food-drinks-1": {
+    "file": "assets/img/food-drinks-1.jpg",
+    "title": "File:Pearl Milk Tea in Chun Shui Tang.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Pearl_Milk_Tea_in_Chun_Shui_Tang.jpg",
+    "author": "Battlesnake1",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "food-drinks-2": {
+    "file": "assets/img/food-drinks-2.jpg",
+    "title": "File:Iced Coffee in Glass - Sunshine Coffee - Laramie Cafe (53838344552).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Iced_Coffee_in_Glass_-_Sunshine_Coffee_-_Laramie_Cafe_(53838344552).jpg",
+    "author": "Tony Webster",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "food-asian-1": {
+    "file": "assets/img/food-asian-1.jpg",
+    "title": "File:Sushi platter, Nikko, Japan.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Sushi_platter,_Nikko,_Japan.jpg",
+    "author": "Joli Rumi",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "food-asian-2": {
+    "file": "assets/img/food-asian-2.jpg",
+    "title": "File:Bokkeum Bibimbap and Little Piggy Bao Bun by Bao Bun Brighton.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Bokkeum_Bibimbap_and_Little_Piggy_Bao_Bun_by_Bao_Bun_Brighton.jpg",
+    "author": "Andy Li",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "food-silog-1": {
+    "file": "assets/img/food-silog-1.jpg",
+    "title": "File:Tapsilog.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Tapsilog.jpg",
+    "author": "Kguirnela at English Wikipedia",
+    "license": "CC BY 2.5",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.5"
+  },
+  "store-3": {
+    "file": "assets/img/store-3.jpg",
+    "title": "File:Night Market Food Stall at Davao City.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Night_Market_Food_Stall_at_Davao_City.jpg",
+    "author": "PAULIX04",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "store-4": {
+    "file": "assets/img/store-4.jpg",
+    "title": "File:Bakery Fair 2023 of Philippines 07.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Bakery_Fair_2023_of_Philippines_07.jpg",
+    "author": "Zarate123",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "store-5": {
+    "file": "assets/img/store-5.jpg",
+    "title": "File:Dynamite lumpia (Dinamita) at a street food stall (Philippines) 01.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Dynamite_lumpia_(Dinamita)_at_a_street_food_stall_(Philippines)_01.jpg",
+    "author": "Obsidian Soul",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "store-6": {
+    "file": "assets/img/store-6.jpg",
+    "title": "File:011 Screws and bolts in OBI hardware store home improvement retail store in Poland.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:011_Screws_and_bolts_in_OBI_hardware_store_home_improvement_retail_store_in_Poland.jpg",
+    "author": "Marek Ślusarczyk (Tupungato) Photo portfolio",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0"
+  },
+  "food-desserts-1": {
+    "file": "assets/img/food-desserts-1.jpg",
+    "title": "File:A glass of Halo-Halo (shaved or crushed ice dessert in the Philippines).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:A_glass_of_Halo-Halo_(shaved_or_crushed_ice_dessert_in_the_Philippines).jpg",
+    "author": "Asecretfanfare",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "food-silog-2": {
+    "file": "assets/img/food-silog-2.jpg",
+    "title": "File:Rice with stir-fried squid, garlic, pepper and fried duck egg.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Rice_with_stir-fried_squid,_garlic,_pepper_and_fried_duck_egg.jpg",
+    "author": "Vee Satayamas",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+  },
+  "item-gadgets-1": {
+    "file": "assets/img/item-gadgets-1.jpg",
+    "title": "File:Colored pen and smartphone on a table (Unsplash 36nRvt6EP2I).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Colored_pen_and_smartphone_on_a_table_(Unsplash_36nRvt6EP2I).jpg",
+    "author": "Gabriel Santiago gabrielssantiago",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "item-gadgets-2": {
+    "file": "assets/img/item-gadgets-2.jpg",
+    "title": "File:Bose QuietComfort 25 Acoustic Noise Cancelling Headphones with Carry Case.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Bose_QuietComfort_25_Acoustic_Noise_Cancelling_Headphones_with_Carry_Case.jpg",
+    "author": "Florian Fuchs",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "item-kitchen-1": {
+    "file": "assets/img/item-kitchen-1.jpg",
+    "title": "File:020210821 Copper cookware, early 20th century, bourgeois kitchen, Galicia, Sanok.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:020210821_Copper_cookware,_early_20th_century,_bourgeois_kitchen,_Galicia,_Sanok.jpg",
+    "author": "Silar",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "item-kitchen-2": {
+    "file": "assets/img/item-kitchen-2.jpg",
+    "title": "File:Set of seven handcrafted made in India wooden kitchen utensils (68607).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Set_of_seven_handcrafted_made_in_India_wooden_kitchen_utensils_(68607).jpg",
+    "author": "Badhan.kv",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "item-fashion-1": {
+    "file": "assets/img/item-fashion-1.jpg",
+    "title": "File:T-Shirt folding skills (4111373509).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:T-Shirt_folding_skills_(4111373509).jpg",
+    "author": "Christian Heilmann",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "item-fashion-2": {
+    "file": "assets/img/item-fashion-2.jpg",
+    "title": "File:Professional Sneakers - Sneakers for hostesses, pilots and other professionals. Comfortable sneakers produced in leather inside and outside.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Professional_Sneakers_-_Sneakers_for_hostesses,_pilots_and_other_professionals._Comfortable_sneakers_produced_in_leather_inside_and_outside.jpg",
+    "author": "Ricardovfo",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "item-beauty-2": {
+    "file": "assets/img/item-beauty-2.jpg",
+    "title": "File:Vintage Shampoo Bottles in Japan.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Vintage_Shampoo_Bottles_in_Japan.jpg",
+    "author": "saname777",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "item-school-1": {
+    "file": "assets/img/item-school-1.jpg",
+    "title": "File:Stationery at a shop in HiroshimaP1010373.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Stationery_at_a_shop_in_HiroshimaP1010373.jpg",
+    "author": "RF Vila",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "item-school-2": {
+    "file": "assets/img/item-school-2.jpg",
+    "title": "File:Colouring pencils.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Colouring_pencils.jpg",
+    "author": "MichaelMaggs",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0"
+  },
+  "item-sports-2": {
+    "file": "assets/img/item-sports-2.jpg",
+    "title": "File:Colorful dumbbells of various sizes.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Colorful_dumbbells_of_various_sizes.jpg",
+    "author": "Ser Amantio di Nicolao",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "item-pets-1": {
+    "file": "assets/img/item-pets-1.jpg",
+    "title": "File:Dog food in a bowl.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Dog_food_in_a_bowl.jpg",
+    "author": "James Redekop",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  },
+  "item-pets-2": {
+    "file": "assets/img/item-pets-2.jpg",
+    "title": "File:Tabby Cat with Toy Mouse.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Tabby_Cat_with_Toy_Mouse.jpg",
+    "author": "TudorTulok",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "item-hardware-1": {
+    "file": "assets/img/item-hardware-1.jpg",
+    "title": "File:Woodworking with Hand Tools at the North House Folk School in Grand Marais, MN.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Woodworking_with_Hand_Tools_at_the_North_House_Folk_School_in_Grand_Marais,_MN.jpg",
+    "author": "Terasaface",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "item-hardware-2": {
+    "file": "assets/img/item-hardware-2.jpg",
+    "title": "File:Used paint cans after renovation of a small company building in Shibuya-ku.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Used_paint_cans_after_renovation_of_a_small_company_building_in_Shibuya-ku.jpg",
+    "author": "Syced",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "item-baby-1": {
+    "file": "assets/img/item-baby-1.jpg",
+    "title": "File:Baby bottle warmer BW 2026-10-01 16-28-53.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Baby_bottle_warmer_BW_2026-10-01_16-28-53.jpg",
+    "author": "Berthold Werner",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "item-baby-2": {
+    "file": "assets/img/item-baby-2.jpg",
+    "title": "File:Toy Blocks (50995087111).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Toy_Blocks_(50995087111).jpg",
+    "author": "ajay_suresh",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "store-1": {
+    "file": "assets/img/store-1.jpg",
+    "title": "File:Sari-sari Store.JPG",
+    "source": "https://commons.wikimedia.org/wiki/File:Sari-sari_Store.JPG",
+    "author": "User:Exec8",
+    "license": "Public domain",
+    "licenseUrl": ""
+  },
+  "store-2": {
+    "file": "assets/img/store-2.jpg",
+    "title": "File:Carinderia Cebu City 004.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Carinderia_Cebu_City_004.jpg",
+    "author": "Martin Michlmayr",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "item-decor-2": {
+    "file": "assets/img/item-decor-2.jpg",
+    "title": "File:Wooden Sofa with Red Cushions.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Wooden_Sofa_with_Red_Cushions.jpg",
+    "author": "Zohasheikh",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+  },
+  "item-decor-1": {
+    "file": "assets/img/item-decor-1.jpg",
+    "title": "File:Retro desk lamp.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Retro_desk_lamp.jpg",
+    "author": "WANGYIFAN2024",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+  },
+  "item-beauty-1": {
+    "file": "assets/img/item-beauty-1.jpg",
+    "title": "File:Nail Polish bottles (2).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Nail_Polish_bottles_(2).jpg",
+    "author": "Joe Shlabotnik",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0"
+  },
+  "item-sports-1": {
+    "file": "assets/img/item-sports-1.jpg",
+    "title": "File:Olympic tennis balls 2012.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Olympic_tennis_balls_2012.jpg",
+    "author": "Carine06",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0"
+  }
+}

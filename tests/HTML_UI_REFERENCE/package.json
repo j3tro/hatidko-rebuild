@@ -1,0 +1,10 @@
+{
+  "name": "hatidko-ui-prototype",
+  "private": true,
+  "type": "module",
+  "description": "HatidKo customer UI prototype (static). No dependencies.",
+  "scripts": {
+    "start": "python -m http.server 8080",
+    "verify": "node tools/verify-catalog.mjs"
+  }
+}

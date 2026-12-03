@@ -1,0 +1,81 @@
+2026-12-03 16:16:24 [START] HatidKo rebuild prototype session log (live). Follow with: Get-Content -Wait -Tail 50
+2026-12-03 16:16:24 [DONE ] Legacy HatidKo inspected READ-ONLY: Routes.php, Auth, Customer (Ride/Pabili/Padala/Food/Shop/Tracking), Marketplace controllers
+2026-12-03 16:16:24 [DONE ] Tooling: scratch venv with openpyxl + playwright; Edge/Chrome found; gh CLI missing -> ticket drafts
+2026-12-03 16:16:24 [DONE ] Wrote tools/fetch_photos.py (Wikimedia Commons, CC0/PD/CC BY/BY-SA only)
+2026-12-03 16:16:24 [FIX  ] Rate-limit backoff added; removed wrong 'sun halo' photo for halo-halo slot
+2026-12-03 16:16:24 [RUN  ] Photo fetch pass 2 running in background...
+2026-12-03 16:18:53 [DONE ] Photos: 46 Commons photos fetched; replaced 4 off-topic picks
+2026-12-03 16:21:40 [DONE ] Seed source written: app/data/catalog-source.js (10 food + 10 item categories), app/data/tags.js (reused from tags-autocomplete.html)
+2026-12-03 16:21:40 [WORK ] Writing core layer: html escaping, router, store, formatters
+2026-12-03 16:23:15 ------------------------------------------------------------------
+2026-12-03 16:23:15 [PLAN ] Overall steps (current marked with >>):
+2026-12-03 16:23:15         1. Legacy read-only audit ............................ DONE
+2026-12-03 16:23:15         2. Photos (Wikimedia, licensed) ...................... DONE (46)
+2026-12-03 16:23:15         3. Seed data + tags .................................. DONE
+2026-12-03 16:23:15         4. Core layer (html/router/store/format) ............. DONE
+2026-12-03 16:23:15      >> 5. Models (catalog, pricing, session, cart, bookings) . DONE, next: views
+2026-12-03 16:23:15         6. Views + controllers (pages, navbar, footer, search)
+2026-12-03 16:23:15         7. Styles (orange/green brand, mobile-first)
+2026-12-03 16:23:15         8. index.html entry + README
+2026-12-03 16:23:15         9. Browser tests (Playwright/Edge), screenshots
+2026-12-03 16:23:15        10. Excel QA tracker + ticket drafts
+2026-12-03 16:23:15        11. Final verification + handoff
+2026-12-03 16:23:15 [DONE ] app/core/html.js     - safe HTML template + icon helper
+2026-12-03 16:23:15 [DONE ] app/core/router.js   - hash router (#/market, #/ride ...)
+2026-12-03 16:23:15 [DONE ] app/core/store.js    - state; only cart saved to localStorage
+2026-12-03 16:23:15 [DONE ] app/core/format.js   - peso format, dates, hash
+2026-12-03 16:23:15 [DONE ] app/models/catalog.js  - builds 50 stores/500 products + product-only search
+2026-12-03 16:23:15 [DONE ] app/models/pricing.js  - sample fares; legacy Pabili fee P30/max P2000/10 items
+2026-12-03 16:23:15 [DONE ] app/models/session.js  - demo sign in/up rules copied from legacy AuthController
+2026-12-03 16:23:15 [DONE ] app/models/cart.js     - add/qty/remove, grouped by vendor
+2026-12-03 16:23:15 [DONE ] app/models/bookings.js - statuses pending>accepted>arrived>in_progress>completed
+2026-12-03 16:23:15 [WORK ] Step 6: writing app/views/components.js (top bar, bottom nav, cards, toasts)
+2026-12-03 16:24:16 [DONE ] app/views/components.js - top bar (Sign In/Sign Up/cart), bottom nav, product/store cards, fields, steps
+2026-12-03 16:24:16 [DONE ] app/controllers/ui.js - toast, confirm dialog, form errors, loading spinner, sign-in guard
+2026-12-03 16:24:16 [WORK ] Writing auth: app/views/auth.js + app/controllers/auth.js (sign in, sign up, return to previous step)
+2026-12-03 16:24:53 [DONE ] Auth views/controllers: sign in (email OR mobile), demo account button, show/hide password, sign up validation, returns to previous step
+2026-12-03 16:24:53 [WORK ] Writing service flows: Ride (pickup > destination > vehicle > fare > review > confirm > tracking)
+2026-12-03 16:25:55 [DONE ] Ride: views/ride.js + controllers/ride.js (live sample fares, passenger limit per vehicle, review, sign-in guard returns to review)
+2026-12-03 16:25:55 [DONE ] controllers/booking-shared.js - confirm with simulated Success / No rider / Network error
+2026-12-03 16:25:55 [WORK ] Writing Pabili (shopping list max 10 items, budget max P2000, fee P30) - views/pabili.js + controllers/pabili.js
+2026-12-03 16:27:05 [DONE ] Pabili: add/remove list rows (max 10), budget required for GCash, max P2,000, P30 service fee, review + confirm
+2026-12-03 16:27:05 [WORK ] Writing Padala: sender, recipient, addresses, parcel size/weight/fragile/photo, charges, review, tracking
+2026-12-03 16:27:42 [DONE ] Padala: sender/recipient PH mobile validation, size small/medium/large, weight<=20kg, photo type/5MB check, vehicle ebike/motorcycle/car
+2026-12-03 16:27:42 [WORK ] Writing tracking + history: views/activity.js + controllers/activity.js (status timeline, rider card, cancel/retry/rate)
+2026-12-03 16:28:26 [DONE ] Activity: history filters (All/Active/Ride/Pabili/Padala/Orders), booking detail with timeline, rider card, cancel dialog, retry, 5-star rating
+2026-12-03 16:28:26 [WORK ] Writing Home + Other Services (Wallet top-up, Track delivery link, Profile/saved places, Photo credits, demo concepts)
+2026-12-03 16:29:52 [DONE ] Home (greeting, service tiles, recent activity, featured demo vendors, popular products)
+2026-12-03 16:29:52 [DONE ] Other Services: Wallet GCash top-up (pending > approved), Track delivery code (public), Profile + saved places, Photo credits, Reset demo, 2 labelled demo concepts
+2026-12-03 16:29:52 [WORK ] Writing Marketplace views: views/market.js (search combobox, tabs All/Food/Items, category chips, tag input, grid, load more)
+2026-12-03 16:29:59 [DONE ] views/market.js - catalog page, product detail, vendor detail, cart, checkout templates
+2026-12-03 16:29:59 [WORK ] Writing controllers/market.js - search dropdown (hover/focus/tap, arrows/Enter/Escape), tag chips, tab scope rules, load more, cart/checkout
+2026-12-03 16:31:35 [DONE ] controllers/market.js - product-only search + live suggestions, keyboard/pointer/touch, tag picker w/ chips + counts, tab scope rules, sort, load more (24/page), product & vendor pages, cart, mock checkout w/ simulated failures
+2026-12-03 16:31:35 [WORK ] Writing app/main.js (app shell, router table, top bar + bottom nav refresh) and index.html with SVG icon sprite
+2026-12-03 16:33:02 [DONE ] app/main.js - router table (18 routes), fresh view per route, focus h1 on navigate, cart badge live
+2026-12-03 16:33:02 [DONE ] index.html - entry point, 60 inline SVG icons, skip link, toast, dialog
+2026-12-03 16:33:02 [DONE ] Copied logo (read-only copy) HatidKo/public/assets/images/hatidko-brand.webp -> assets/brand/
+2026-12-03 16:33:02 [WORK ] Writing styles: tokens.css (orange+green brand), base.css, components.css, pages.css - mobile-first
+2026-12-03 16:35:55 [DONE ] styles/tokens.css + base.css (shell, sticky top bar, fixed bottom nav w/ raised orange Marketplace button, toast)
+2026-12-03 16:35:55 [DONE ] styles/components.css (buttons, forms, chips, tabs, steps, alerts, product/store cards, stepper, dialog)
+2026-12-03 16:35:55 [WORK ] Writing styles/pages.css (home hero, auth, booking flows, tracking, marketplace search dropdown, detail, cart)
+2026-12-03 16:36:18 [DONE ] styles/pages.css (home hero, auth, booking flows, tracking map, marketplace search dropdown, detail pages, cart, desktop layout)
+2026-12-03 16:36:18 [TEST ] node tools/verify-catalog.mjs -> 11/11 PASS (50 stores, 500 products, 300 food/200 items, unique IDs, valid vendors, 46 image files exist)
+2026-12-03 16:36:18 [WORK ] Starting local server: python -m http.server 8080 ; next: Playwright smoke test in Edge
+2026-12-03 16:37:32 [FIX  ] Photo review (contact sheet): replaced 2 photos showing identifiable people (beauty, sports) with object-only photos
+2026-12-03 16:38:24 [TEST ] Smoke test (Edge, 390x844 touch): home + marketplace render, 0 console errors
+2026-12-03 16:38:24 [FIX  ] [hidden] CSS override (clear-search X showed on empty search); tile label wrapping on narrow phones
+2026-12-03 16:38:24 [WORK ] Step 9: writing qa/e2e/run_e2e.py - 50 Playwright test cases (TC-001..TC-050) with screenshot evidence
+2026-12-03 16:41:02 [RUN  ] Running 50 e2e test cases in Edge (mobile 390x844 touch, narrow 320, desktop 1280)...
+2026-12-03 16:45:00 [TEST ] e2e run 1: 46/50 PASS. Failures: TC-012 (radio click), TC-028 (tag list re-opened over 'Clear filters'), TC-031 (timing), TC-049 (test used wrong product name)
+2026-12-03 16:45:00 [FIX  ] App: tag list no longer re-opens after adding/removing a chip (focus kept, like tags-autocomplete.html). Tests: click radio cards like a user, dynamic product name
+2026-12-03 16:46:21 [RUN  ] Full e2e re-run (50 cases) after fixes...
+2026-12-03 16:47:49 [TEST ] Full e2e run: 50/50 passed (log: qa/evidence/e2e-run.log, screenshots qa/evidence/TC-*.jpg)
+2026-12-03 16:48:26 [FIX  ] Hid focus ring on page title after navigation (focus still moves for screen readers)
+2026-12-03 16:48:26 [WORK ] Step 10: checking GitHub issues for j3tro/haritdko-rebuild (read-only API) before drafting tickets
+2026-12-03 16:48:45 [DONE ] GitHub: 0 existing issues; no gh CLI/token -> wrote qa/tickets/DRAFT-001..003.md (Pending publication)
+2026-12-03 16:48:45 [WORK ] Writing tools/build_tracker.py (openpyxl) -> qa/HatidKo_Rebuild_QA_Tracker.xlsx, 7 sheets
+2026-12-03 16:50:59 [RUN  ] Final full e2e run after focus-ring fix, then build workbook
+2026-12-03 16:53:20 [DONE ] Workbook qa/HatidKo_Rebuild_QA_Tracker.xlsx: 7 sheets, 6 tables, 4 dropdowns, 139 links (0 broken); Excel recalculated: 32/32 features Done, 50/50 Pass, 1 open bug, 3 drafts pending, 0 formula errors
+2026-12-03 16:53:20 [WORK ] Step 11: writing README.md (launch command, demo flows, reset, structure, assumptions)
+2026-12-03 16:54:29 [DONE ] README.md written. Legacy HatidKo check: 0 files modified (read-only confirmed). Prototype not committed (no commit requested).
+2026-12-03 16:54:29 [END  ] All steps complete. Server still running at http://127.0.0.1:8080/index.html
