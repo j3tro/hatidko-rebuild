@@ -83,10 +83,21 @@ export function earnings() {
   return {
     today: sum(today, earn), todayCount: today.length, week: sum(week, earn), weekCount: week.length, all, allCount: done.length,
     cash, online: sum(done.filter((b) => b.payment !== 'cash'), earn), days,
-    balance: Math.max(0, sum(done.filter((b) => b.payment !== 'cash'), earn) - withdrawn),
+    // Same as the server: online jobs pay out the full fare; the service charge came out of credit.
+    balance: Math.max(0, sum(done.filter((b) => b.payment !== 'cash'), (b) => earn(b) + (b.serviceCharge || 0)) - withdrawn),
     rating: rated.length ? rated.reduce((n, b) => n + b.rating, 0) / rated.length : null, ratedCount: rated.length,
     list: done.slice().sort((a, b) => doneAt(b) - doneAt(a)),
   };
+}
+
+/** Driver credit: balance, minimum to accept jobs, service charge %, movements (server). */
+export const credit = () => state.driver.credit || { balance: 0, minCredit: 0, chargePct: 20, logs: [] };
+/** Can the driver take a job with this charge? Mirrors the server check on accept. */
+export const creditShort = (charge = 0) => { const c = credit(); return c.balance + 0.001 < Math.max(c.minCredit, charge); };
+/** GCash top-up request for driver credit. Resolves { ok, error, fields, autoApproved }. */
+export async function requestCreditTopup(amount, reference) {
+  const res = applyDriver(await api.post('driver/credit/topup', { amount: Number(amount), reference }));
+  return res.ok ? { ok: true, autoApproved: res.autoApproved } : { ok: false, error: res.error, fields: res.fields };
 }
 
 export const MIN_WITHDRAW = 100;

@@ -1,8 +1,8 @@
 // Driver app views (pure template functions).
 import { html, icon, raw } from '../core/html.js';
 import { peso, dateTime, titleCase, plural } from '../core/format.js';
-import { SERVICE_NAMES, statusLabel, driverEarning, cashToCollect, FLOWS, driverStep } from '../models/bookings.js';
-import { SERVICE_PREFS } from '../models/driver.js';
+import { SERVICE_NAMES, statusLabel, driverEarning, serviceCharge, cashToCollect, FLOWS, driverStep } from '../models/bookings.js';
+import { SERVICE_PREFS, credit as creditState } from '../models/driver.js';
 import { pageHead, emptyState, summaryRows } from './components.js';
 import { statusPill, SERVICE_ICON } from './activity.js';
 
@@ -44,7 +44,7 @@ export function jobCard(b) {
     <header class="job-head">
       <span class="act-ico s-${b.service}">${icon(SERVICE_ICON[b.service])}</span>
       <div class="job-title"><strong id="${`job-${b.id}`}">${SERVICE_NAMES[b.service]} request</strong><small>${b.id} · ${dateTime(b.createdAt)}</small></div>
-      <div class="job-pay"><small>You earn</small><strong data-testid="job-earning">${peso(driverEarning(b))}</strong></div>
+      <div class="job-pay"><small>You earn</small><strong data-testid="job-earning">${peso(driverEarning(b))}</strong><small class="muted">−${peso(serviceCharge(b))} from credit</small></div>
     </header>
     ${routeBlock(b)}
     <ul class="fact-chips"><li class="dist-chip" data-pickup-dist="${b.id}" hidden></li>${jobFacts(b).map((f) => html`<li>${f}</li>`)}</ul>
@@ -60,6 +60,7 @@ export function driverHomeView({ acc, online, jobs, active, earn, prefs, hiddenC
   return html`<h1 class="sr-only">Driver jobs</h1>
   <div class="d-greet"><p class="eyebrow">Hi, ${acc.firstName}!</p><span class="muted">${dateTime(Date.now())}</span></div>
   ${onlineCard({ online, acc })}
+  ${creditBanner(creditState())}
   <section class="stat-row" aria-label="Today">
     <div class="stat"><small>Today</small><strong data-testid="today-earnings">${peso(earn.today)}</strong></div>
     <div class="stat"><small>Jobs today</small><strong>${earn.todayCount}</strong></div>
@@ -141,9 +142,37 @@ export function driverActiveView(b, step, { lastDone } = {}) {
   </div>`;
 }
 
-export function driverEarningsView(e, payouts, minWithdraw) {
+/** Home screen: compact credit status, loud when the driver cannot take jobs. */
+function creditBanner(c) {
+  const low = c.balance + 0.001 < c.minCredit;
+  return html`<a class="card credit-banner ${low ? 'low' : ''}" href="#/driver/earnings?show=credit" data-testid="credit-banner">
+    <span><small class="muted block">Driver credit</small><strong class="${low ? 'neg' : ''}" data-testid="credit-balance-home">${peso(c.balance)}</strong></span>
+    <span class="muted small grow">${low ? `Below the ${peso(c.minCredit)} minimum: top up to accept jobs.` : `${c.chargePct}% service charge is deducted after each job.`}</span>
+    <span class="btn ${low ? 'btn-accent' : 'btn-soft'} btn-sm">${low ? 'Top up' : 'Details'}</span></a>`;
+}
+
+const CREDIT_LABEL = { opening: 'Opening credit', topup: 'GCash top-up', load: 'Loaded by HatidKo', charge: 'Service charge', adjustment: 'Adjusted by HatidKo' };
+
+function creditSection(c) {
+  const low = c.balance + 0.001 < c.minCredit;
+  const pending = c.logs.filter((l) => l.status === 'Pending verification');
+  return html`<section class="card credit-card ${low ? 'low' : ''}" id="credit" data-testid="credit-card">
+    <div class="card-title-row"><h2 class="card-title">Driver credit</h2>${low ? html`<span class="pill pill-bad">Top up to take jobs</span>` : html`<span class="pill pill-ok">Ready for jobs</span>`}</div>
+    <p class="money-big ${c.balance < 0 ? 'neg' : ''}" data-testid="credit-balance">${peso(c.balance)}</p>
+    <p class="muted small">HatidKo's service charge (${c.chargePct}% of each fare) is deducted from this credit when you complete a job. You need at least ${peso(c.minCredit)} to accept jobs.</p>
+    <div class="btn-row"><button type="button" class="btn btn-accent btn-sm" data-action="credit-topup" data-testid="credit-topup">${icon('plus')} Top up credit</button>
+      ${pending.length ? html`<span class="pill pill-live">${pending.length} waiting for approval</span>` : ''}</div>
+    ${c.logs.length ? html`<ul class="ledger" data-testid="credit-logs">${c.logs.map((l) => html`<li><span><strong>${l.type === 'adjustment' && l.amount > 0 ? 'Added by HatidKo' : CREDIT_LABEL[l.type] || l.type}</strong>
+        <small class="muted block">${dateTime(l.at)}${l.bookingId ? ` · ${l.bookingId}` : ''}${l.note && l.type !== 'charge' && l.type !== 'topup' ? ` · ${l.note}` : ''}${l.type === 'topup' && l.status === 'Rejected' && l.note ? ` · ${l.note}` : ''}</small></span>
+        <span class="ledger-side"><b class="${l.amount < 0 ? 'neg' : 'pos'}">${l.amount < 0 ? '−' : '+'}${peso(Math.abs(l.amount))}</b>${l.type === 'topup' ? html`<span class="pill ${l.status === 'Approved' ? 'pill-ok' : l.status === 'Rejected' ? 'pill-bad' : 'pill-live'}">${l.status === 'Pending verification' ? 'Pending' : l.status}</span>` : ''}</span></li>`)}</ul>`
+      : html`<p class="muted">No credit activity yet.</p>`}
+  </section>`;
+}
+
+export function driverEarningsView(e, payouts, minWithdraw, c = creditState()) {
   const max = Math.max(1, ...e.days.map((d) => d.total));
-  return html`${pageHead('Earnings', { sub: 'Sample commission: 80% of fares; delivery fees go to you' })}
+  return html`${pageHead('Earnings', { sub: `You keep ${100 - c.chargePct}% of each fare; the ${c.chargePct}% service charge comes out of your credit` })}
+  ${creditSection(c)}
   <section class="wallet-card earn-card"><small>Withdrawable balance (online payments)</small><strong data-testid="driver-balance">${peso(e.balance)}</strong>
     <button type="button" class="btn btn-accent btn-sm" data-action="withdraw" data-testid="withdraw" ${e.balance < minWithdraw ? raw('disabled') : ''}>Withdraw</button></section>
   <section class="stat-row" aria-label="Summary">

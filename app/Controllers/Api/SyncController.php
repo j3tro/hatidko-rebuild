@@ -47,10 +47,12 @@ class SyncController extends ApiController
             $out['hints']    = $sim->hints($out['bookings']);
             $out['wallet']   = (new Wallet($this->db))->state($a->userId);
         } elseif ($a?->is('driver')) {
-            $out['bookings'] = self::driverBookings($svc, $a->driverId);
+            $out['bookings'] = self::driverBookings($svc, $a->driverId, $a);
             $out['driver']   = (new DriverService($this->db))->state($a->driverId);
         } elseif ($a?->is('vendor')) {
             $out['bookings'] = $svc->repo->find(static fn ($q) => $q->where('store_id', $a->storeId));
+        } elseif ($a?->is('admin')) {
+            $out['admin'] = ['pending' => (new \App\Libraries\AdminService($this->db))->pendingCounts()];
         }
 
         // Unread chat per booking and the actor's current call (ringing, live or just ended).
@@ -66,7 +68,7 @@ class SyncController extends ApiController
      * waiting for a rider; the app filters those by vehicle, preferences and
      * declines exactly as the server does on accept.
      */
-    public static function driverBookings(BookingService $svc, string $driverId): array
+    public static function driverBookings(BookingService $svc, string $driverId, ?\App\Libraries\Actor $actor = null): array
     {
         $list = $svc->repo->find(static fn ($q) => $q->groupStart()
             ->where('driver_id', $driverId)
@@ -83,9 +85,13 @@ class SyncController extends ApiController
         $declined = array_flip(array_column($db->table('driver_declines')->select('booking_id')->where('driver_id', $driverId)->get()->getResultArray(), 'booking_id'));
         $anyPref  = ['vehicle' => $vehicle, 'pref_ride' => 1, 'pref_padala' => 1, 'pref_pabili' => 1, 'pref_order' => 1];
 
+        // Services the driver's role does not allow are never offered.
+        $allowed = static fn (string $service) => ! $actor || $actor->can('job.' . $service);
+
         return array_values(array_filter($list, static fn ($b) => ($b['driver']['id'] ?? null) === $driverId
             || (BookingService::needsDriver($b['service'], $b['status'], $b['driver'] !== null)
                 && ! isset($declined[$b['id']])
+                && $allowed($b['service'])
                 && BookingService::fitsDriver($b['service'], $b['vehicle'] ?? null, $anyPref))));
     }
 }

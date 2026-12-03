@@ -27,6 +27,9 @@ import { initDriverGps } from './core/driver-gps.js';
 import { initComms, primeComms } from './core/comms.js';
 import { mountChat } from './controllers/chat.js';
 import { initCalls, endAnyCall } from './controllers/call.js';
+import { mountAdminSignIn, mountAdminHome, mountAdminAccounts, mountAdminAccount, mountAdminNewAccount, mountAdminTopups, mountAdminRoles, mountAdminRole, mountAdminSettings } from './controllers/admin.js';
+import { ADMIN_NAV } from './views/admin.js';
+import { pendingTotal } from './models/admin.js';
 
 /* ---------- customer app ---------- */
 route('/', mountHome, { title: 'Home' });
@@ -72,6 +75,17 @@ route('/vendor/store', mountVendorStore, { title: 'Vendor · Store', app: 'vendo
 route('/vendor/store/location', mountVendorLocation, { title: 'Vendor · Store location', app: 'vendor', nav: 'v-store' });
 route('/vendor/chat/:id', mountChat('vendor'), { title: 'Vendor · Chat', app: 'vendor', nav: 'v-orders' });
 
+/* ---------- admin console ---------- */
+route('/admin/signin', mountAdminSignIn, { title: 'Admin sign in', app: 'admin', chrome: 'auth' });
+route('/admin', mountAdminHome, { title: 'Admin · Dashboard', app: 'admin', nav: 'a-home' });
+route('/admin/accounts', mountAdminAccounts, { title: 'Admin · Accounts', app: 'admin', nav: 'a-accounts' });
+route('/admin/accounts/new', mountAdminNewAccount, { title: 'Admin · New account', app: 'admin', nav: 'a-accounts' });
+route('/admin/accounts/:id', mountAdminAccount, { title: 'Admin · Account', app: 'admin', nav: 'a-accounts' });
+route('/admin/topups', mountAdminTopups, { title: 'Admin · Top-ups', app: 'admin', nav: 'a-topups' });
+route('/admin/roles', mountAdminRoles, { title: 'Admin · Roles', app: 'admin', nav: 'a-roles' });
+route('/admin/roles/:key', mountAdminRole, { title: 'Admin · Role', app: 'admin', nav: 'a-roles' });
+route('/admin/settings', mountAdminSettings, { title: 'Admin · Settings', app: 'admin', nav: 'a-settings' });
+
 const topEl = $('#topbar');
 const navEl = $('#bottom-nav');
 const mainEl = $('#main');
@@ -80,6 +94,7 @@ let current = { app: 'customer', nav: '', meta: {} };
 let firstRender = true;
 
 function partnerStatus(app) {
+  if (app === 'admin') return html`<span class="live-chip on" data-testid="admin-role">${state.session?.roleLabel || 'Admin'}</span>`;
   if (app === 'driver') {
     const on = state.driver.online;
     return html`<span class="live-chip ${on ? 'on' : ''}" data-testid="driver-status">${on ? 'Online' : 'Offline'}</span>`;
@@ -98,15 +113,15 @@ function renderChrome() {
     return;
   }
   const signedIn = role() === app;
-  const badge = !signedIn ? 0 : app === 'driver' ? incomingJobs().length : storeOrders(myStore()?.id).filter(ORDER_TABS.new).length;
+  const badge = !signedIn ? 0 : app === 'driver' ? incomingJobs().length : app === 'admin' ? pendingTotal() : storeOrders(myStore()?.id).filter(ORDER_TABS.new).length;
   topEl.innerHTML = partnerTopBar({ app, signedIn, firstName: state.session?.firstName, status: signedIn ? partnerStatus(app) : '', badge });
 }
 
 function renderNav() {
   const { app, nav, meta } = current;
   navEl.hidden = app !== 'customer' && (meta.chrome === 'auth' || role() !== app);
-  navEl.setAttribute('aria-label', app === 'driver' ? 'Driver app' : app === 'vendor' ? 'Vendor app' : 'Services');
-  navEl.innerHTML = bottomNav(nav, app === 'driver' ? DRIVER_NAV : app === 'vendor' ? VENDOR_NAV : undefined);
+  navEl.setAttribute('aria-label', app === 'driver' ? 'Driver app' : app === 'vendor' ? 'Vendor app' : app === 'admin' ? 'Admin console' : 'Services');
+  navEl.innerHTML = bottomNav(nav, app === 'driver' ? DRIVER_NAV : app === 'vendor' ? VENDOR_NAV : app === 'admin' ? ADMIN_NAV : undefined);
 }
 
 function onRoute() {

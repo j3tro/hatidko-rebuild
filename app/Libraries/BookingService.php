@@ -372,6 +372,14 @@ class BookingService
             if ($this->db->table('driver_declines')->where(['driver_id' => $a->driverId, 'booking_id' => $b->id])->countAllResults()) {
                 return [409, 'You declined this request.', 'declined'];
             }
+            if (! $a->can('job.' . $b->service)) {
+                return [403, 'Your driver role does not allow this kind of job. Contact HatidKo support.', 'permission'];
+            }
+            // Driver credit pays HatidKo's service charge: enough must be loaded before accepting.
+            $charge = Pricing::serviceCharge($b->asArray(), (float) Settings::get($this->db, 'driver_service_charge_pct'));
+            if ($why = (new DriverCredit($this->db))->blockReason($a->driverId, $charge)) {
+                return [409, $why, 'credit'];
+            }
             $b->set('driver_id', $a->driverId);
             $b->event('assigned', $driver['id']);
             if ($b->service !== 'order') {
@@ -474,8 +482,15 @@ class BookingService
             }
             $b->status($step['to']);
             if ($step['to'] === 'completed') {
-                $b->set('earning', Pricing::driverEarning($b->asArray()));
+                // The service charge is deducted from the driver's credit in this same transaction.
+                $pct    = (float) Settings::get($this->db, 'driver_service_charge_pct');
+                $charge = Pricing::serviceCharge($b->asArray(), $pct);
+                $b->set('earning', Pricing::driverEarning($b->asArray(), $pct));
+                $b->set('service_charge', $charge);
                 $b->set('completed_ms', now_ms());
+                if ($a->is('driver')) {
+                    (new DriverCredit($this->db))->charge($a->driverId, $b->id, $charge, $pct);
+                }
             }
 
             return true;

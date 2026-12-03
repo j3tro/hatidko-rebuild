@@ -27,6 +27,7 @@ export function applySync(p) {
     if (p.sim) s.sim = p.sim;
     if (p.wallet) s.wallet = p.wallet;
     s.comms = p.comms || { chat: {}, call: null };
+    s.admin = p.admin || { pending: { wallet: 0, credit: 0 } };
     if (p.driver) s.driver = p.driver;
     else if (s.session?.role !== 'driver') s.driver = { online: false, prefs: { ride: true, padala: true, pabili: true, order: true }, declined: [], payouts: [] };
     if (catalog) { listeners.catalog.forEach((fn) => fn(catalog)); s.catalogRev += 1; }

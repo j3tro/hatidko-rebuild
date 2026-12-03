@@ -71,6 +71,7 @@ class SimController extends ApiController
             $db->table($t)->emptyTable();
         }
         $db->table('wallet_transactions')->where('type !=', 'opening')->delete();
+        $db->table('driver_credit_transactions')->where('type !=', 'opening')->delete();
         $db->table('drivers')->update(['is_online' => 0, 'pref_ride' => 1, 'pref_padala' => 1, 'pref_pabili' => 1, 'pref_order' => 1]);
 
         // Restore seeded catalog values; bump the revision so open apps refresh.

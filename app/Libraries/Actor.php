@@ -10,7 +10,7 @@ namespace App\Libraries;
 final class Actor
 {
     public function __construct(
-        public readonly string $role,          // customer | vendor | driver | bot | system
+        public readonly string $role,          // customer | vendor | driver | admin | bot | system
         public readonly ?int $userId = null,
         public readonly ?string $driverId = null,
         public readonly ?string $storeId = null,
@@ -20,7 +20,16 @@ final class Actor
         public readonly string $via = 'session', // session | demo | internal
         public readonly ?string $key = null,     // presence key (session id or demo token hash)
         public readonly array $profile = [],     // driver vehicle profile (public card fields)
+        public readonly ?string $roleKey = null, // assigned role (see Permissions)
+        public readonly string $roleLabel = '',
+        public readonly array $permissions = [], // permission keys granted by the role
     ) {
+    }
+
+    /** Permission check. Bots and the system clock are trusted internal actors. */
+    public function can(string $permission): bool
+    {
+        return $this->via === 'internal' || in_array($permission, $this->permissions, true);
     }
 
     public static function bot(): self
@@ -62,6 +71,9 @@ final class Actor
             'storeId'     => $this->storeId,
             'customerKey' => $this->customerKey(),
             'via'         => $this->via,
+            'roleKey'     => $this->roleKey,
+            'roleLabel'   => $this->roleLabel ?: null,
+            'permissions' => $this->permissions,
         ], static fn ($v) => $v !== null) + $this->profile + $extra;
     }
 

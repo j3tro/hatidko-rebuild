@@ -17,6 +17,8 @@ export const DEMO_ACCOUNT = demo.ok ? demo.customer : null;
 export const DRIVER_ACCOUNTS = demo.ok ? demo.drivers : [];
 /** Demo vendor account: manages the demo stores it is assigned to (all 50 in the demo). */
 export const VENDOR_ACCOUNT = demo.ok ? demo.vendor : null;
+/** Demo super admin for the admin console (demo mode only). */
+export const ADMIN_ACCOUNT = demo.ok ? demo.admin : null;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MOBILE = /^(\+?63|0)9\d{9}$/;
@@ -80,5 +82,8 @@ export const role = () => state.session?.role || null;
 export const isSignedIn = () => role() === 'customer';
 export const isDriver = () => role() === 'driver';
 export const isVendor = () => role() === 'vendor';
+export const isAdmin = () => role() === 'admin';
+/** Does the signed-in account's role grant this permission? (The server checks again.) */
+export const hasPerm = (perm) => (state.session?.permissions || []).includes(perm);
 /** The signed-in driver's profile (server session: driverId, vehicle, model, plate…). */
 export const driverAccount = () => (isDriver() ? state.session : null);

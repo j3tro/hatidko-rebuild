@@ -20,5 +20,6 @@ class DatabaseSeeder extends Seeder
         $this->call(BookingHistorySeeder::class);
         $this->call(SimulatorSeeder::class);
         $this->call(MapSeeder::class);
+        $this->call(AdminSeeder::class);
     }
 }

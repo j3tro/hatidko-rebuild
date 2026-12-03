@@ -93,6 +93,7 @@ class Auth
 
     public function startSession(Actor $actor): void
     {
+        $this->db->table('users')->where('id', $actor->userId)->update(['last_login_at' => date('Y-m-d H:i:s')]);
         $session = session();
         $session->regenerate(true);
         $session->set(['hatidko_uid' => $actor->userId, 'hatidko_store' => $actor->storeId]);
@@ -183,7 +184,8 @@ class Auth
     {
         $u = $this->db->table('users u')
             ->select('u.*, d.id AS driver_id, d.vehicle, d.model, d.color, d.plate, d.lgu, d.since_label')
-            ->join('drivers d', 'd.user_id = u.id', 'left')
+            // Only driver accounts carry a driver profile (a former driver keeps the row for history).
+            ->join('drivers d', "d.user_id = u.id AND u.role = 'driver'", 'left')
             ->where('u.id', $userId)->where('u.status', 'active')
             ->get()->getRowArray();
         if (! $u) {
@@ -198,7 +200,10 @@ class Auth
             $storeId = null;
         }
 
+        $roleDef = Permissions::roleFor($this->db, $u['role'], $u['role_key'] ?? null);
+
         return new Actor(
+            roleKey: $roleDef['key'], roleLabel: $roleDef['label'], permissions: $roleDef['permissions'],
             role: $u['role'], userId: (int) $u['id'], driverId: $u['driver_id'], storeId: $storeId,
             firstName: $u['first_name'], lastName: $u['last_name'], contact: $u['email'] ?: (string) $u['mobile'],
             via: $via, key: $key,

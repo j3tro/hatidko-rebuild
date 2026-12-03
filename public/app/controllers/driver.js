@@ -2,7 +2,7 @@
 // so a customer booking in another tab appears here without a reload.
 import { state, subscribe } from '../core/store.js';
 import { driverHomeView, driverActiveView, driverEarningsView, driverTripsView, driverAccountView, navStage } from '../views/driver.js';
-import { me, setOnline, togglePref, declineJob, incomingJobs, hiddenByPrefs, activeJob, myJobs, accept, earnings, withdraw, MIN_WITHDRAW } from '../models/driver.js';
+import { me, setOnline, togglePref, declineJob, incomingJobs, hiddenByPrefs, activeJob, myJobs, accept, earnings, withdraw, MIN_WITHDRAW, credit, requestCreditTopup } from '../models/driver.js';
 import { driverStep, driverAdvance, releaseJob, getBooking, SERVICE_NAMES } from '../models/bookings.js';
 import { peso } from '../core/format.js';
 import { syncNow } from '../core/sync.js';
@@ -48,7 +48,7 @@ export function mountDriverHome(root) {
     });
   };
   const stopGps = onDriverPosition(fillDistances);
-  const stopLive = live(render, () => `${bookingsKey()}#${state.driver.online}#${JSON.stringify(state.driver.prefs)}#${state.driver.declined.length}`);
+  const stopLive = live(render, () => `${bookingsKey()}#${state.driver.online}#${JSON.stringify(state.driver.prefs)}#${state.driver.declined.length}#${credit().balance}#${credit().minCredit}#${credit().chargePct}`);
   const stop = () => { stopLive(); stopGps(); };
 
   root.addEventListener('click', async (e) => {
@@ -74,6 +74,7 @@ export function mountDriverHome(root) {
       if (!res.ok) {
         // Lost the race (another rider took it) or the booking changed: say so and refresh the queue.
         toast(res.reason === 'taken' ? 'Another rider already took this request.' : res.error, 'error');
+        if (res.reason === 'credit') { go('/driver/earnings'); return; }
         await syncNow();
         return;
       }
@@ -157,9 +158,32 @@ export function mountDriverActive(root) {
 
 export function mountDriverEarnings(root) {
   if (!requireRole('driver')) return;
-  const render = () => { root.innerHTML = driverEarningsView(earnings(), state.driver.payouts, MIN_WITHDRAW); };
-  const stop = live(render, () => `${bookingsKey()}#${state.driver.payouts.length}`);
+  const render = () => { root.innerHTML = driverEarningsView(earnings(), state.driver.payouts, MIN_WITHDRAW, credit()); };
+  const stop = live(render, () => `${bookingsKey()}#${state.driver.payouts.length}#${JSON.stringify(credit().logs.map((l) => [l.id, l.status]))}#${credit().balance}#${credit().chargePct}#${credit().minCredit}`);
+  if (location.hash.includes('show=credit')) setTimeout(() => root.querySelector('#credit')?.scrollIntoView({ block: 'start' }), 50);
   root.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-action=credit-topup]')) {
+      const c = credit();
+      const data = await formDialog({
+        title: 'Top up driver credit', body: `Send the amount by GCash, then enter the reference number. HatidKo checks it and adds the credit. Current credit: ${peso(c.balance)}.`, confirm: 'Submit top-up',
+        fields: [
+          { name: 'amount', label: 'Amount (₱)', type: 'number', value: Math.max(100, Math.ceil(c.minCredit - c.balance)), attrs: 'inputmode="decimal" min="50" max="10000" step="1"', hint: 'From ₱50 to ₱10,000.' },
+          { name: 'reference', label: 'GCash reference number', attrs: 'inputmode="numeric" maxlength="13"', hint: 'Demo only: any 13 digits.' },
+        ],
+        validate: (d) => {
+          const er = {};
+          const n = Number(d.amount);
+          if (!(n >= 50 && n <= 10000)) er.amount = 'Enter an amount from ₱50 to ₱10,000.';
+          if (!/^\d{13}$/.test(d.reference || '')) er.reference = 'The GCash reference number has 13 digits.';
+          return er;
+        },
+      });
+      if (!data) return;
+      const res = await requestCreditTopup(data.amount, data.reference);
+      if (!res.ok) { toast(res.fields ? Object.values(res.fields)[0] : res.error, 'error'); return; }
+      toast(res.autoApproved ? `${peso(data.amount)} added to your credit.` : 'Top-up sent. HatidKo will check the reference and add the credit.', 'success');
+      return;
+    }
     if (!e.target.closest('[data-action=withdraw]')) return;
     const { balance } = earnings();
     const data = await formDialog({

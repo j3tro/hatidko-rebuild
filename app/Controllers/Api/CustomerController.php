@@ -46,6 +46,13 @@ class CustomerController extends ApiController
             return $r;
         }
         $in       = $this->input();
+        $service  = (string) ($in['service'] ?? '');
+        if (in_array($service, ['ride', 'padala', 'pabili'], true) && ($r = $this->permit('book.' . $service, 'Your account cannot book this service. Contact HatidKo support.'))) {
+            return $r;
+        }
+        if (($in['data']['payment'] ?? '') === 'wallet' && ($r = $this->permit('wallet.use', 'Wallet payments are turned off for your account. Choose cash or GCash.'))) {
+            return $r;
+        }
         $noRider  = $this->cfg->demoMode && ($in['simulate'] ?? '') === 'no_rider';
         $res      = $this->svc()->create($this->actor, (string) ($in['service'] ?? ''), (array) ($in['data'] ?? []), $noRider);
 
@@ -58,6 +65,12 @@ class CustomerController extends ApiController
             return $r;
         }
         $in = $this->input();
+        if ($r = $this->permit('market.order', 'Your account cannot place Marketplace orders. Contact HatidKo support.')) {
+            return $r;
+        }
+        if (($in['form']['payment'] ?? '') === 'wallet' && ($r = $this->permit('wallet.use', 'Wallet payments are turned off for your account. Choose cash or GCash.'))) {
+            return $r;
+        }
 
         return $this->result($this->svc()->checkout($this->actor, (array) ($in['lines'] ?? []), (array) ($in['form'] ?? [])));
     }
@@ -118,6 +131,9 @@ class CustomerController extends ApiController
     public function topup(): ResponseInterface
     {
         if ($r = $this->guard('customer')) {
+            return $r;
+        }
+        if ($r = $this->permit('wallet.use', 'The wallet is turned off for your account. Contact HatidKo support.')) {
             return $r;
         }
         $in = $this->input();

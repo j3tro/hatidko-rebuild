@@ -3,6 +3,7 @@
 namespace App\Controllers\Api;
 
 use App\Libraries\BookingService;
+use App\Libraries\DriverCredit;
 use App\Libraries\DriverService;
 use CodeIgniter\HTTP\ResponseInterface;
 
@@ -47,7 +48,7 @@ class DriverController extends ApiController
             return $r;
         }
 
-        return $this->ok(['bookings' => SyncController::driverBookings($this->svc(), $this->actor->driverId), 'driver' => $this->drv()->state($this->actor->driverId)]);
+        return $this->ok(['bookings' => SyncController::driverBookings($this->svc(), $this->actor->driverId, $this->actor), 'driver' => $this->drv()->state($this->actor->driverId)]);
     }
 
     public function accept(string $id): ResponseInterface
@@ -80,7 +81,26 @@ class DriverController extends ApiController
 
     public function withdraw(): ResponseInterface
     {
-        return $this->guard('driver') ?? $this->result($this->drv()->withdraw($this->actor, $this->input()['amount'] ?? 0));
+        return $this->guard('driver') ?? $this->permit('payout.request', 'Withdrawals are turned off for your account. Contact HatidKo support.')
+            ?? $this->result($this->drv()->withdraw($this->actor, $this->input()['amount'] ?? 0));
+    }
+
+    /** GET driver/credit: credit balance, minimum, service charge % and movements. */
+    public function credit(): ResponseInterface
+    {
+        return $this->guard('driver') ?? $this->ok(['credit' => (new DriverCredit($this->db))->state($this->actor->driverId)]);
+    }
+
+    /** POST driver/credit/topup {amount, reference}: GCash top-up request (an admin approves it). */
+    public function creditTopup(): ResponseInterface
+    {
+        if ($r = $this->guard('driver') ?? $this->permit('credit.topup', 'Credit top-ups are turned off for your account. Contact HatidKo support.')) {
+            return $r;
+        }
+        $in  = $this->input();
+        $res = (new DriverCredit($this->db))->requestTopup($this->actor, $in['amount'] ?? 0, trim((string) ($in['reference'] ?? '')));
+
+        return $this->result($res, $res['ok'] ? ['driver' => $this->drv()->state($this->actor->driverId)] : []);
     }
 
     /** Earnings summary computed on the server (the UI shows the same figures). */

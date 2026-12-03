@@ -39,12 +39,21 @@ export function canCancel(b) {
 }
 
 /* ---------- money (display; the server stores the real earning) ---------- */
-/** Driver payout for a job (sample commission: 80% of the fare; delivery fees go to the rider). */
-export function driverEarning(b) {
-  if (b.earning != null) return b.earning;
+/** The rider's fare before HatidKo's service charge (mirrors Pricing::jobFare on the server). */
+export function jobFare(b) {
   if (b.service === 'order') return b.delivery || 0;
   if (b.service === 'pabili') return (b.charges?.delivery || 0) + (b.charges?.service || 0);
-  return roundTo((b.total || 0) * 0.8, 1);
+  return b.total || 0;
+}
+/** HatidKo's service charge: the admin-set % of the fare, deducted from the driver's credit. */
+export function serviceCharge(b, pct = state.driver?.credit?.chargePct ?? 20) {
+  if (b.serviceCharge != null) return b.serviceCharge;
+  return Math.round(jobFare(b) * pct) / 100;
+}
+/** What the rider keeps for a job: fare minus the service charge. */
+export function driverEarning(b) {
+  if (b.earning != null) return b.earning;
+  return Math.round((jobFare(b) - serviceCharge(b)) * 100) / 100;
 }
 /** Cash the driver collects from the customer (0 when paid by GCash or wallet). */
 export function cashToCollect(b) {

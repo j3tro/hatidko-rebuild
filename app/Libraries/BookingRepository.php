@@ -97,7 +97,7 @@ class BookingRepository
                     $b[$k] = $r[$col];
                 }
             }
-            foreach (['budget' => 'budget', 'receipt' => 'receipt', 'earning' => 'earning'] as $k => $col) {
+            foreach (['budget' => 'budget', 'receipt' => 'receipt', 'earning' => 'earning', 'serviceCharge' => 'service_charge'] as $k => $col) {
                 if ($r[$col] !== null) {
                     $b[$k] = Pricing::num($r[$col]);
                 }

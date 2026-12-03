@@ -80,6 +80,12 @@ abstract class ApiController extends BaseController
         return null;
     }
 
+    /** Returns an error response unless the signed-in actor's role grants `$permission`. */
+    protected function permit(string $permission, string $message = 'Your account is not allowed to do this. Contact HatidKo support.'): ?ResponseInterface
+    {
+        return $this->actor && $this->actor->can($permission) ? null : $this->error($message, 403, [], ['reason' => 'permission']);
+    }
+
     protected function demoOnly(): ?ResponseInterface
     {
         return $this->cfg->demoMode ? null : $this->error('Not found.', 404);

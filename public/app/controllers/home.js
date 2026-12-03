@@ -1,6 +1,6 @@
 import { $ } from '../core/html.js';
 import { html } from '../core/html.js';
-import { state, update, resetDemo } from '../core/store.js';
+import { state, update, resetDemo, subscribe } from '../core/store.js';
 import { api } from '../core/api.js';
 import { go } from '../core/router.js';
 import { catalog, getStore } from '../models/catalog.js';
@@ -60,7 +60,12 @@ export function mountWallet(root) {
       const res = await api.post('wallet/topup', { amount, reference: d.reference });
       if (!res.ok) { showErrors(form, res.fields || {}); if (!res.fields) toast(res.error, 'error'); return; }
       update((s) => { s.wallet = res.wallet; });
-      // Demo assumption: top-ups are verified on the server after a short pending state.
+      if (!res.autoApprove) {
+        // An admin checks the GCash reference; the balance updates through sync once approved.
+        render('Top-up submitted. HatidKo will check the reference and add it to your wallet. You can leave this page.');
+        return;
+      }
+      // Auto-approve is on (admin setting): verified on the server after a short pending state.
       render('Top-up submitted. It will be credited once verified (simulated in 3 seconds).');
       clearTimeout(timer);
       timer = setTimeout(async () => {
@@ -76,7 +81,19 @@ export function mountWallet(root) {
     if (t) { const input = $('#amount', root); input.value = t.dataset.amount; input.focus(); }
   });
   render();
-  return () => clearTimeout(timer);
+  // Admin approvals arrive through sync: refresh the balance and activity, keep the form as typed.
+  let lastWallet = JSON.stringify(state.wallet);
+  const unsub = subscribe(() => {
+    const w = JSON.stringify(state.wallet);
+    if (w === lastWallet) return;
+    const before = lastWallet ? JSON.parse(lastWallet) : null;
+    lastWallet = w;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = walletView(state.wallet);
+    ['.wallet-card', '[data-wallet-activity]'].forEach((sel) => { const el = $(sel, root); const fresh = $(sel, tmp); if (el && fresh) el.replaceWith(fresh); });
+    if (before && state.wallet.balance > before.balance) toast(`Your wallet is now ₱${state.wallet.balance.toLocaleString('en-PH')}.`, 'success');
+  });
+  return () => { clearTimeout(timer); unsub(); };
 }
 
 export function mountTrack(root, { query }) {

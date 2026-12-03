@@ -102,8 +102,12 @@ class Pricing
         ];
     }
 
-    /** Driver payout for a job (sample commission: 80% of the fare; delivery fees go to the rider). */
-    public static function driverEarning(array $b): float
+    /**
+     * The rider's fare for a job, before HatidKo's service charge: the trip total for
+     * rides and parcels, the delivery + Pabili fee for Pabili (not the items bought),
+     * and the delivery fee for Marketplace orders (not the food or items).
+     */
+    public static function jobFare(array $b): float
     {
         if ($b['service'] === 'order') {
             return (float) ($b['delivery'] ?? 0);
@@ -112,7 +116,19 @@ class Pricing
             return (float) (($b['charges']['delivery'] ?? 0) + ($b['charges']['service'] ?? 0));
         }
 
-        return self::roundTo((float) ($b['total'] ?? 0) * 0.8, 1);
+        return (float) ($b['total'] ?? 0);
+    }
+
+    /** HatidKo's service charge for a job: `pct` % of the job fare, to the centavo. Deducted from driver credit. */
+    public static function serviceCharge(array $b, float $pct): float
+    {
+        return round(self::jobFare($b) * max(0, $pct) / 100, 2);
+    }
+
+    /** What the rider keeps: the job fare minus the service charge (default 20%, set by admins). */
+    public static function driverEarning(array $b, float $pct = 20): float
+    {
+        return round(self::jobFare($b) - self::serviceCharge($b, $pct), 2);
     }
 
     /** Integers stay integers in JSON (64, not 64.0), matching the UI's numbers. */

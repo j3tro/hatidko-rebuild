@@ -46,7 +46,9 @@ export const VENDOR_NAV = [
 
 /** Top bar for the driver and vendor apps: brand, role badge, live status, sign out. */
 export function partnerTopBar({ app, signedIn, firstName, status, badge = 0 }) {
-  const role = app === 'driver' ? 'Driver' : 'Vendor';
+  const role = app === 'driver' ? 'Driver' : app === 'admin' ? 'Admin' : 'Vendor';
+  const badgeHref = app === 'driver' ? 'driver' : app === 'admin' ? 'admin/topups' : 'vendor/orders';
+  const badgeWhat = app === 'driver' ? 'requests' : app === 'admin' ? 'top-ups to review' : 'orders';
   return html`
     <a class="brand" href="#/${app}" aria-label="${`HatidKo ${role} home`}">
       <img src="assets/brand/hatidko-brand.webp" alt="" width="40" height="40">
@@ -55,7 +57,7 @@ export function partnerTopBar({ app, signedIn, firstName, status, badge = 0 }) {
     </a>
     <div class="top-actions">
       ${signedIn ? html`${status || ''}
-        ${badge ? html`<a class="cart-btn" href="#/${app === 'driver' ? 'driver' : 'vendor/orders'}" aria-label="${`${badge} new ${app === 'driver' ? 'requests' : 'orders'}`}" data-testid="partner-badge">${icon('alert')}<span class="cart-badge">${badge}</span></a>` : ''}
+        ${badge ? html`<a class="cart-btn" href="#/${badgeHref}" aria-label="${`${badge} new ${badgeWhat}`}" data-testid="partner-badge">${icon(app === 'admin' ? 'wallet' : 'alert')}<span class="cart-badge">${badge}</span></a>` : ''}
         <button type="button" class="btn btn-ghost btn-sm" data-action="sign-out" data-testid="sign-out" aria-label="${`Sign out ${firstName}`}">Sign Out</button>`
       : html`<a class="btn btn-ghost btn-sm" href="#/">Customer app</a>`}
     </div>`;

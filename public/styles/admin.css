@@ -1,0 +1,113 @@
+/* Admin console: accounts, roles, top-ups, settings. Builds on tokens/components. */
+.role-admin { background: var(--ink); color: #fff; }
+body[data-app="admin"] .topbar { border-bottom-color: var(--line-2); box-shadow: inset 0 -3px 0 var(--ink); }
+@media (max-width: 400px) { body[data-app="admin"] .brand-word { display: none; } }
+
+.admin-loading { display: flex; align-items: center; gap: 10px; color: var(--muted); padding: 40px 0; justify-content: center; }
+.admin-stats { grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 720px) { .admin-stats { grid-template-columns: repeat(4, 1fr); } }
+.admin-stats .stat { text-decoration: none; color: inherit; }
+.admin-stats .stat:hover { box-shadow: var(--shadow-2); }
+.admin-grid { display: grid; gap: 16px; }
+@media (min-width: 900px) { .admin-grid { grid-template-columns: 1fr 1fr; } }
+.admin-cols { display: grid; gap: 16px; align-items: start; }
+@media (min-width: 1000px) { .admin-cols { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } }
+.neg { color: var(--bad); }
+.pos { color: var(--green-800); }
+.small { font-size: 12.5px; }
+.block { display: block; }
+.grow { flex: 1; min-width: 0; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.tag-mini { display: inline-flex; padding: 1px 7px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink-2); font-size: 10.5px; font-weight: 800; letter-spacing: .03em; vertical-align: middle; }
+.tag-mini.custom { background: var(--orange-50); color: var(--orange-700); }
+
+/* audit */
+.audit-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.audit-list li { display: flex; gap: 10px; }
+.audit-list p { margin: 0 0 2px; font-size: 13.5px; overflow-wrap: anywhere; }
+.audit-list small { font-size: 12px; }
+.audit-dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--green-600); flex: none; }
+
+/* accounts list */
+.admin-filters { display: grid; gap: 8px; grid-template-columns: 1fr; }
+@media (min-width: 720px) { .admin-filters { grid-template-columns: 1fr 170px 190px; } }
+.admin-filters select { min-height: 48px; }
+.result-line { margin: 0; font-size: 13px; }
+.acc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.acc-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow-1); color: inherit; text-decoration: none; }
+.acc-row:hover { border-color: var(--green-600); }
+.acc-row.is-off { opacity: .75; background: var(--surface-2); }
+.acc-row > .i { width: 18px; height: 18px; color: var(--muted); flex: none; }
+.acc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.acc-main strong { font-size: 14.5px; overflow-wrap: anywhere; }
+.acc-main small { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.acc-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
+.acc-side small { font-size: 12px; font-weight: 700; }
+.role-chip { font-size: 11.5px; font-weight: 750; color: var(--ink-2); background: var(--surface-2); padding: 2px 8px; border-radius: var(--r-pill); }
+@media (max-width: 520px) { .acc-row { flex-wrap: wrap; } .acc-side { flex-direction: row; flex-wrap: wrap; align-items: center; width: 100%; justify-content: flex-start; padding-left: 52px; } .acc-row > .i { display: none; } }
+.pager { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 14px; }
+
+/* account detail */
+.acc-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.acc-head strong { overflow-wrap: anywhere; }
+.stat strong.sm { font-size: 15px; }
+.admin-form { display: flex; flex-direction: column; gap: 16px; }
+.admin-form fieldset { border: 1px solid var(--line); margin: 0; min-width: 0; }
+.admin-form fieldset[disabled] { opacity: .85; }
+.grid-2 { display: grid; gap: 0 14px; grid-template-columns: 1fr; }
+@media (min-width: 640px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+.form-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.perm-preview { margin-top: -4px; }
+.perm-chips { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.perm-chips li { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: var(--r-pill); font-size: 12px; font-weight: 650; }
+.perm-chips .i { width: 13px; height: 13px; }
+.perm-chips .on { background: var(--green-50); color: var(--green-800); }
+.perm-chips .off { background: var(--surface-2); color: var(--muted); text-decoration: line-through; }
+.store-picks { display: grid; gap: 6px; max-height: 320px; overflow-y: auto; padding: 2px; grid-template-columns: 1fr; }
+@media (min-width: 640px) { .store-picks { grid-template-columns: 1fr 1fr; } }
+.store-pick { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; align-items: flex-start; }
+.store-pick:has(input:checked) { border-color: var(--green-700); background: var(--green-50); }
+.store-picks.has-error { outline: 2px solid var(--bad); border-radius: 10px; }
+
+/* money */
+.money-big { font-family: var(--font-display); font-size: 30px; font-weight: 800; margin: 2px 0 4px; }
+.ledger { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; }
+.ledger li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.ledger li strong { font-size: 13.5px; }
+.ledger small { font-size: 12px; overflow-wrap: anywhere; }
+.ledger-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; white-space: nowrap; }
+
+/* top-ups */
+.topup-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.topup { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start; }
+@media (max-width: 560px) { .topup { grid-template-columns: 1fr; } .topup-actions { justify-content: flex-start !important; } }
+.topup-main { min-width: 0; }
+.topup-main small { font-size: 12.5px; overflow-wrap: anywhere; }
+.topup-amt { font-family: var(--font-display); font-size: 22px; font-weight: 800; margin: 0 0 2px; }
+.topup-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.kind-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: var(--r-pill); font-size: 12px; font-weight: 800; white-space: nowrap; }
+.kind-badge .i { width: 15px; height: 15px; }
+.kind-badge.wallet { background: var(--info-50); color: var(--info); }
+.kind-badge.credit { background: var(--green-50); color: var(--green-800); }
+.chips-row .chip.active { background: var(--green-700); color: #fff; border-color: var(--green-700); }
+
+/* roles */
+.section-head h2 { display: inline-flex; align-items: center; gap: 8px; }
+.section-head h2 .i { width: 20px; height: 20px; color: var(--green-700); }
+.role-grid { display: grid; gap: 12px; grid-template-columns: 1fr; }
+@media (min-width: 720px) { .role-grid { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1080px) { .role-grid { grid-template-columns: 1fr 1fr 1fr; } }
+.role-card h3.card-title { font-size: 15.5px; }
+.perm-field legend { padding: 0 4px; }
+.perm-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+@media (min-width: 720px) { .perm-checks { grid-template-columns: 1fr 1fr; } }
+.perm-checks .check { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; align-items: flex-start; }
+.perm-checks .check:has(input:checked) { border-color: var(--green-700); background: var(--green-50); }
+
+/* driver credit (driver app) */
+.credit-card { display: flex; flex-direction: column; gap: 6px; }
+.credit-card .money-big { margin: 0; }
+.credit-card.low { border-color: #f2c4c5; background: #fffafa; }
+.credit-banner { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+
+a.link-btn { color: var(--green-700); }

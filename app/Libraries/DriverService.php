@@ -28,6 +28,7 @@ class DriverService
             'location' => $d['lat'] !== null ? ['lat' => (float) $d['lat'], 'lng' => (float) $d['lng'], 'at' => $d['location_ms'] !== null ? (int) $d['location_ms'] : null] : null,
             'prefs'    => array_combine(self::PREFS, array_map(static fn ($k) => (bool) $d['pref_' . $k], self::PREFS)),
             'declined' => array_column($this->db->table('driver_declines')->select('booking_id')->where('driver_id', $driverId)->get()->getResultArray(), 'booking_id'),
+            'credit'   => (new DriverCredit($this->db))->state($driverId, 20),
             'payouts'  => array_map(static fn ($p) => ['amount' => Pricing::num($p['amount']), 'at' => (int) $p['created_ms'], 'ref' => $p['ref'], 'status' => $p['status']],
                 $this->db->table('driver_payouts')->where('driver_id', $driverId)->orderBy('created_ms', 'DESC')->get()->getResultArray()),
         ];
@@ -53,10 +54,13 @@ class DriverService
         return ['ok' => true, 'driver' => $this->state($a->driverId)];
     }
 
-    /** Withdrawable = online-paid earnings − payouts (cash jobs are already in hand). */
+    /**
+     * Withdrawable = full fares of online-paid jobs − payouts. Cash fares are already in
+     * the driver's hand; HatidKo's service charge is taken from driver credit, not from here.
+     */
     public function balance(string $driverId): float
     {
-        $earned = (float) ($this->db->table('bookings')->selectSum('earning', 'e')->where('driver_id', $driverId)
+        $earned = (float) ($this->db->table('bookings')->select('SUM(earning + COALESCE(service_charge, 0)) AS e')->where('driver_id', $driverId)
             ->where('status', 'completed')->where('payment !=', 'cash')->get()->getRow()->e ?? 0);
         $paid = (float) ($this->db->table('driver_payouts')->selectSum('amount', 'a')->where('driver_id', $driverId)->get()->getRow()->a ?? 0);
 

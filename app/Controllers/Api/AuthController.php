@@ -22,7 +22,7 @@ class AuthController extends ApiController
     {
         $in      = $this->input();
         $contact = trim((string) ($in['contact'] ?? ''));
-        $role    = in_array($in['role'] ?? 'customer', ['customer', 'driver', 'vendor'], true) ? $in['role'] : 'customer';
+        $role    = in_array($in['role'] ?? 'customer', ['customer', 'driver', 'vendor', 'admin'], true) ? $in['role'] : 'customer';
         $errors  = [];
         if ($contact === '') {
             $errors['contact'] = 'Enter your email address or mobile number.';
@@ -132,6 +132,7 @@ class AuthController extends ApiController
         return $this->ok([
             'customer' => ['role' => 'customer'] + $pub(DemoAccounts::CUSTOMER),
             'vendor'   => ['role' => 'vendor'] + $pub(DemoAccounts::VENDOR),
+            'admin'    => ['role' => 'admin'] + $pub(DemoAccounts::ADMIN),
             'drivers'  => array_map(static fn ($d) => ['role' => 'driver', 'driverId' => $d['driver_id'], 'vehicle' => $d['vehicle'], 'model' => $d['model'],
                 'color' => $d['color'], 'plate' => $d['plate'], 'lgu' => $d['lgu'], 'since' => $d['since']] + $pub($d), DemoAccounts::DRIVERS),
         ]);

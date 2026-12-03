@@ -36,27 +36,27 @@ class VendorController extends ApiController
 
     public function accept(string $id): ResponseInterface
     {
-        return $this->guard('vendor') ?? $this->result($this->svc()->vendorAccept($this->actor, $id, (int) ($this->input()['minutes'] ?? 0)));
+        return $this->guard('vendor') ?? $this->permit('orders.manage') ?? $this->result($this->svc()->vendorAccept($this->actor, $id, (int) ($this->input()['minutes'] ?? 0)));
     }
 
     public function reject(string $id): ResponseInterface
     {
-        return $this->guard('vendor') ?? $this->result($this->svc()->vendorReject($this->actor, $id, (string) ($this->input()['reason'] ?? '')));
+        return $this->guard('vendor') ?? $this->permit('orders.manage') ?? $this->result($this->svc()->vendorReject($this->actor, $id, (string) ($this->input()['reason'] ?? '')));
     }
 
     public function preparing(string $id): ResponseInterface
     {
-        return $this->guard('vendor') ?? $this->result($this->svc()->vendorPreparing($this->actor, $id));
+        return $this->guard('vendor') ?? $this->permit('orders.manage') ?? $this->result($this->svc()->vendorPreparing($this->actor, $id));
     }
 
     public function ready(string $id): ResponseInterface
     {
-        return $this->guard('vendor') ?? $this->result($this->svc()->vendorReady($this->actor, $id));
+        return $this->guard('vendor') ?? $this->permit('orders.manage') ?? $this->result($this->svc()->vendorReady($this->actor, $id));
     }
 
     public function storeOpen(): ResponseInterface
     {
-        return $this->guard('vendor') ?? $this->result((new Catalog($this->db))->setStoreOpen($this->actor, $this->actor->storeId, ! empty($this->input()['open'])));
+        return $this->guard('vendor') ?? $this->permit('store.manage') ?? $this->result((new Catalog($this->db))->setStoreOpen($this->actor, $this->actor->storeId, ! empty($this->input()['open'])));
     }
 
     /** GET vendor/store/location: the vendor's own store pin and address. */
@@ -73,21 +73,21 @@ class VendorController extends ApiController
     /** PUT vendor/store/location: save or update the pin (own store only). */
     public function saveStoreLocation(): ResponseInterface
     {
-        return $this->guard('vendor') ?? $this->result((new Catalog($this->db))->setStoreLocation($this->actor, $this->input()));
+        return $this->guard('vendor') ?? $this->permit('store.manage') ?? $this->result((new Catalog($this->db))->setStoreLocation($this->actor, $this->input()));
     }
 
     public function product(string $id): ResponseInterface
     {
-        return $this->guard('vendor') ?? $this->result((new Catalog($this->db))->setProduct($this->actor, $id, $this->input()));
+        return $this->guard('vendor') ?? $this->permit('menu.manage') ?? $this->result((new Catalog($this->db))->setProduct($this->actor, $id, $this->input()));
     }
 
     public function createProduct(): ResponseInterface
     {
-        return $this->guard('vendor') ?? $this->result((new Catalog($this->db))->createProduct($this->actor, $this->input()));
+        return $this->guard('vendor') ?? $this->permit('menu.manage') ?? $this->result((new Catalog($this->db))->createProduct($this->actor, $this->input()));
     }
 
     public function deleteProduct(string $id): ResponseInterface
     {
-        return $this->guard('vendor') ?? $this->result((new Catalog($this->db))->deleteProduct($this->actor, $id));
+        return $this->guard('vendor') ?? $this->permit('menu.manage') ?? $this->result((new Catalog($this->db))->deleteProduct($this->actor, $id));
     }
 }

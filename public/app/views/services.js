@@ -53,10 +53,13 @@ export function walletView(wallet, notice) {
       <div class="chips-row">${[100, 200, 500, 1000].map((a) => html`<button type="button" class="chip" data-action="amount" data-amount="${a}">${peso(a)}</button>`)}</div>
       ${field({ id: 'amount', label: 'Amount (₱)', type: 'number', required: true, hint: 'Minimum ₱50, maximum ₱10,000.', attrs: 'min="50" max="10000" inputmode="decimal"' })}
       ${field({ id: 'reference', label: 'GCash reference number', required: true, placeholder: '13-digit reference', hint: 'Demo only. Any 13 digits work.', attrs: 'inputmode="numeric" maxlength="13"' })}
+      <p class="hint">HatidKo checks the GCash reference, then adds the money to your wallet.</p>
       <button class="btn btn-primary btn-block" type="submit">Submit top-up</button>
     </form>
-    <section class="card"><h2 class="card-title">Top-up logs</h2>
-      ${wallet.logs.length ? html`<ul class="plain-list">${wallet.logs.map((l) => html`<li><span>Wallet top-up · ${peso(l.amount)}<small class="muted block">${dateTime(l.at)}</small></span><span class="pill pill-${l.status === 'Approved' ? 'ok' : 'live'}">${l.status}</span></li>`)}</ul>` : html`<p class="muted">No top-ups yet.</p>`}
+    <section class="card" data-wallet-activity><h2 class="card-title">Wallet activity</h2>
+      ${wallet.logs.length ? html`<ul class="plain-list" data-testid="wallet-logs">${wallet.logs.map((l) => html`<li><span>${l.type === 'adjustment' ? (l.amount < 0 ? 'Deducted by HatidKo' : 'Added by HatidKo') : 'Wallet top-up'} · ${peso(Math.abs(l.amount))}
+          <small class="muted block">${dateTime(l.at)}${l.note && (l.type === 'adjustment' || l.status === 'Rejected') ? ` · ${l.note}` : ''}</small></span>
+        <span class="pill pill-${l.status === 'Approved' ? 'ok' : l.status === 'Rejected' ? 'bad' : 'live'}">${l.status === 'Pending verification' ? 'Waiting for approval' : l.status}</span></li>`)}</ul>` : html`<p class="muted">No top-ups yet.</p>`}
     </section>
   </div>`;
 }

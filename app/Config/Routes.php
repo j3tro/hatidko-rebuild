@@ -89,6 +89,28 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api', 'filter' => 'api
     $r->post('vendor/products/(:segment)', 'VendorController::product/$1');
     $r->delete('vendor/products/(:segment)', 'VendorController::deleteProduct/$1');
 
+    $r->get('driver/credit', 'DriverController::credit');
+    $r->post('driver/credit/topup', 'DriverController::creditTopup');
+
+    // Admin console (admin accounts; each action checks the admin's role permissions)
+    $r->get('admin/overview', 'AdminController::overview');
+    $r->get('admin/accounts', 'AdminController::accounts');
+    $r->post('admin/accounts', 'AdminController::create');
+    $r->get('admin/accounts/(:num)', 'AdminController::account/$1');
+    $r->post('admin/accounts/(:num)', 'AdminController::update/$1');
+    $r->post('admin/accounts/(:num)/password', 'AdminController::password/$1');
+    $r->post('admin/accounts/(:num)/wallet', 'AdminController::wallet/$1');
+    $r->post('admin/accounts/(:num)/credit', 'AdminController::credit/$1');
+    $r->get('admin/roles', 'AdminController::roles');
+    $r->post('admin/roles', 'AdminController::createRole');
+    $r->post('admin/roles/(:segment)', 'AdminController::updateRole/$1');
+    $r->delete('admin/roles/(:segment)', 'AdminController::deleteRole/$1');
+    $r->get('admin/topups', 'AdminController::topups');
+    $r->post('admin/topups/(:segment)/(:num)/(:segment)', 'AdminController::review/$1/$2/$3');
+    $r->get('admin/settings', 'AdminController::settings');
+    $r->put('admin/settings', 'AdminController::saveSettings');
+    $r->get('admin/audit', 'AdminController::audit');
+
     // Simulator (demo mode only)
     $r->get('sim/board', 'SimController::board');
     $r->put('sim/settings', 'SimController::settings');

@@ -14,6 +14,9 @@ final class DemoAccounts
     /** Owner of the "other customers" in the seeded booking history. */
     public const SEED_CUSTOMER = ['role' => 'customer', 'first_name' => 'Ana', 'last_name' => 'Reyes', 'email' => 'seed-customer@hatidko.test', 'password' => 'Demo1234'];
 
+    /** Super admin for the admin console (demo only; create real admins with `php spark hatidko:admin`). */
+    public const ADMIN = ['role' => 'admin', 'first_name' => 'Alma', 'last_name' => 'Torres', 'email' => 'admin@hatidko.test', 'password' => 'Admin1234'];
+
     public const VENDOR = ['role' => 'vendor', 'first_name' => 'Carmen', 'last_name' => 'Villanueva', 'email' => 'vendor@hatidko.test', 'password' => 'Vendor1234'];
 
     public const DRIVERS = [
