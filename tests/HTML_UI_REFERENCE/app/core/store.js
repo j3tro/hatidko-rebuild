@@ -1,7 +1,8 @@
 // Minimal observable state container.
-// Only non-personal data (cart line ids/quantities, UI prefs) is written to
-// localStorage. Session, bookings and form data live in memory only, so a
-// reload or "Reset demo" returns the prototype to its seeded state.
+// Only non-personal data (cart line ids/quantities) is written to localStorage.
+// Session, bookings, partner status and form data live in memory only, so a
+// reload or "Reset demo" returns the prototype to its seeded state. Other open
+// HatidKo tabs share bookings through core/sync.js (memory, BroadcastChannel).
 const PERSIST_KEY = 'hatidko-demo:v1';
 const listeners = new Set();
 
@@ -13,10 +14,14 @@ function loadPersisted() {
 }
 
 export const state = {
-  session: null,          // { firstName, lastName, contact } – memory only
+  session: null,          // { role, firstName, lastName, contact, driverId?, storeId? } – memory only
   accounts: [],           // demo sign-ups – memory only
-  bookings: [],           // seeded + created – memory only
+  bookings: [],           // seeded + created, shared across tabs – memory only
   wallet: { balance: 250, logs: [] },
+  driver: { online: false, prefs: { ride: true, padala: true, pabili: true, order: true }, declined: [], payouts: [] },
+  overrides: { products: {}, stores: {} }, // vendor edits (availability, price, open/closed) – shared
+  sim: { autoDriver: true, autoVendor: true, noRiderSec: 90 }, // simulator settings – shared
+  catalogRev: 0,
   ...loadPersisted(),
 };
 

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en-PH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e7a3d">
+<meta name="description" content="HatidKo simulator: customer, vendor and driver apps side by side, sharing live demo bookings.">
+<title>Simulator · HatidKo</title>
+<link rel="icon" href="assets/brand/hatidko-brand.webp" type="image/webp">
+<link rel="stylesheet" href="styles/tokens.css">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/components.css">
+<link rel="stylesheet" href="styles/simulator.css">
+<script type="module" src="app/simulator.js"></script>
+</head>
+<body class="sim">
+<a class="skip" href="#sim-main">Skip to content</a>
+<header class="sim-top">
+  <a class="brand" href="index.html" aria-label="HatidKo customer app">
+    <img src="assets/brand/hatidko-brand.webp" alt="" width="40" height="40">
+    <span class="brand-word"><span class="g">Hatid</span><span class="o">Ko</span></span>
+  </a>
+  <div class="sim-title"><h1>Simulator</h1><p>Three apps, one live demo. Book as the customer, accept as the vendor and driver.</p></div>
+  <button type="button" class="btn btn-ghost btn-sm" id="sim-reset" data-testid="sim-reset">Reset all</button>
+</header>
+
+<form class="sim-controls" id="sim-controls" aria-label="Simulator settings" onsubmit="return false">
+  <label class="sim-toggle"><input type="checkbox" name="autoDriver" data-testid="sim-auto-driver"><span aria-hidden="true"></span>Bot drivers <small>take jobs when no real driver fits</small></label>
+  <label class="sim-toggle"><input type="checkbox" name="autoVendor" data-testid="sim-auto-vendor"><span aria-hidden="true"></span>Bot vendors <small>confirm orders for stores nobody manages</small></label>
+  <label class="sim-field">No-rider timeout
+    <select name="noRiderSec" data-testid="sim-timeout"><option value="30">30 seconds</option><option value="90">90 seconds (legacy)</option><option value="0">Off</option></select></label>
+  <label class="sim-field">Driver account
+    <select name="driver" data-testid="sim-driver"><option value="D001">Pedro · Motorcycle</option><option value="D002">Liza · Car</option></select></label>
+  <label class="sim-field">Vendor store
+    <select name="store" id="sim-store" data-testid="sim-store"></select></label>
+</form>
+
+<nav class="sim-tabs" aria-label="Show app" role="tablist">
+  <button type="button" role="tab" aria-selected="true" data-show="customer">Customer</button>
+  <button type="button" role="tab" aria-selected="false" data-show="vendor">Vendor</button>
+  <button type="button" role="tab" aria-selected="false" data-show="driver">Driver</button>
+  <button type="button" role="tab" aria-selected="false" data-show="board">Live board</button>
+</nav>
+
+<main class="sim-main" id="sim-main" data-show="customer">
+  <section class="phone" data-app="customer" aria-label="Customer app">
+    <header><span class="dot g"></span><strong>Customer</strong><small>Juan · demo account</small><a href="index.html?demo=customer#/" target="_blank" rel="noopener">Open tab</a></header>
+    <iframe title="Customer app" name="customer" data-testid="frame-customer" src="index.html?demo=customer#/"></iframe>
+  </section>
+  <section class="phone" data-app="vendor" aria-label="Vendor app">
+    <header><span class="dot o"></span><strong>Vendor</strong><small id="vendor-label">S001</small><a id="vendor-open" href="index.html?demo=vendor&amp;store=S001#/vendor" target="_blank" rel="noopener">Open tab</a></header>
+    <iframe title="Vendor app" name="vendor" data-testid="frame-vendor" src="index.html?demo=vendor&amp;store=S001#/vendor"></iframe>
+  </section>
+  <section class="phone" data-app="driver" aria-label="Driver app">
+    <header><span class="dot g"></span><strong>Driver</strong><small id="driver-label">Pedro · Motorcycle</small><a id="driver-open" href="index.html?demo=driver&amp;driver=D001#/driver" target="_blank" rel="noopener">Open tab</a></header>
+    <iframe title="Driver app" name="driver" data-testid="frame-driver" src="index.html?demo=driver&amp;driver=D001#/driver"></iframe>
+  </section>
+  <aside class="board" data-app="board" aria-label="Live board">
+    <section class="board-card"><h2>Who is online</h2><ul id="presence" class="presence" data-testid="sim-presence"></ul></section>
+    <section class="board-card"><h2>Active bookings</h2><ul id="active" class="active-list" data-testid="sim-active"></ul></section>
+    <section class="board-card grow"><h2>Event log</h2><ol id="log" class="log" aria-live="polite" data-testid="sim-log"></ol></section>
+    <p class="sim-note">Everything runs in this browser. Tabs share bookings over a BroadcastChannel in memory; nothing is sent to a server or saved. Open any app in a new tab, or on another window of the same browser, and it joins the same demo.</p>
+  </aside>
+</main>
+</body>
+</html>

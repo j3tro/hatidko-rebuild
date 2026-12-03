@@ -37,6 +37,7 @@ export function signInView({ next, notice, contact = '' }) {
       <p class="demo-cred">Demo: <code>${DEMO_ACCOUNT.contact}</code> / <code>${DEMO_ACCOUNT.password}</code></p>
     </form>
     <p class="auth-switch">New to HatidKo? <a href="${href('/signup', { next })}">Create an account</a></p>
+    <p class="auth-switch partner-links">Partner apps: <a href="#/driver/signin" data-testid="to-driver">Driver</a> · <a href="#/vendor/signin" data-testid="to-vendor">Vendor</a></p>
   </section>`;
 }
 
@@ -63,5 +64,39 @@ export function signUpView({ next }) {
       <button class="btn btn-primary btn-block btn-lg" type="submit" data-testid="signup-submit">Create account</button>
     </form>
     <p class="auth-switch">Already have an account? <a href="${href('/signin', { next })}">Sign in</a></p>
+  </section>`;
+}
+
+/** Driver / vendor sign-in (legacy: one login, routed by role; here each app has its own door). */
+export function partnerSignInView({ app, next, stores = [], drivers = [], vendor }) {
+  const isDriver = app === 'driver';
+  return html`<section class="auth partner-auth app-${app}">
+    <div class="auth-hero">
+      <img src="assets/brand/hatidko-brand.webp" alt="HatidKo logo" width="88" height="88">
+      <span class="role-badge role-${app}">${isDriver ? 'Driver app' : 'Vendor app'}</span>
+      <h1>${isDriver ? 'Drive with HatidKo' : 'Sell on HatidKo'}</h1>
+      <p>${isDriver ? 'Go online, accept ride and delivery requests, and track your earnings.' : 'Accept orders, manage your menu and see today’s sales.'}</p>
+    </div>
+    ${next && next !== `#/${app}` ? alertBox('info', 'Sign in to continue where you left off.') : ''}
+    <form class="card form" id="partner-form" novalidate data-testid="partner-signin-form">
+      <div class="form-alert" aria-live="assertive"></div>
+      ${field({ id: 'contact', label: 'Email or mobile number', placeholder: 'name@example.com or 09XXXXXXXXX', required: true, attrs: 'autocomplete="username" inputmode="email"' })}
+      <div class="field pw-field">
+        <label for="password">Password<span class="req" aria-hidden="true"> *</span></label>
+        <div class="pw-wrap"><input id="password" name="password" type="password" required aria-required="true" autocomplete="current-password" aria-describedby="password-err">
+          <button type="button" class="pw-toggle" data-action="toggle-pw" aria-label="Show password" aria-pressed="false">${icon('eye')}</button></div>
+        <p class="err" id="password-err" hidden></p>
+      </div>
+      ${isDriver ? '' : html`<div class="field"><label for="storeId">Demo store you manage</label>
+        <select id="storeId" name="storeId" data-testid="vendor-store">${stores.map((s) => html`<option value="${s.id}">${s.id} · ${s.name}</option>`)}</select>
+        <p class="hint">Prototype only: pick any of the 50 demo stores to manage.</p></div>`}
+      ${demoOutcome('simulate', ['success', 'network'])}
+      <button class="btn btn-primary btn-block btn-lg" type="submit" data-testid="partner-signin-submit">Sign In</button>
+      ${isDriver
+        ? drivers.map((d) => html`<button class="btn btn-soft btn-block" type="button" data-action="use-demo" data-contact="${d.contact}" data-testid="${`use-demo-${d.driverId}`}">${icon(d.vehicle === 'car' ? 'car' : 'ride')} Use demo driver: ${d.firstName} (${d.vehicle === 'car' ? 'Car' : 'Motorcycle'})</button>`)
+        : html`<button class="btn btn-soft btn-block" type="button" data-action="use-demo" data-contact="${vendor.contact}" data-testid="use-demo-vendor">${icon('store')} Use demo vendor account</button>`}
+      <p class="demo-cred">Demo: <code>${isDriver ? drivers[0].contact : vendor.contact}</code> / <code>${isDriver ? drivers[0].password : vendor.password}</code></p>
+    </form>
+    <p class="auth-switch">${isDriver ? html`Selling food or items? <a href="#/vendor/signin">Vendor sign in</a>` : html`Driving for HatidKo? <a href="#/driver/signin">Driver sign in</a>`} · <a href="#/">Customer app</a></p>
   </section>`;
 }

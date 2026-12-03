@@ -1,7 +1,7 @@
 // Controller helpers shared by every page: toasts, dialogs, forms, auth guard.
 import { $, $$, escapeHtml } from '../core/html.js';
 import { go, currentHash } from '../core/router.js';
-import { isSignedIn } from '../models/session.js';
+import { isSignedIn, role } from '../models/session.js';
 
 let toastTimer;
 export function toast(message, kind = 'info') {
@@ -91,5 +91,50 @@ export function wireImageFallbacks(root) {
     };
     if (imgEl.complete && imgEl.naturalWidth === 0 && imgEl.currentSrc) swap();
     else imgEl.addEventListener('error', swap, { once: true });
+  });
+}
+
+/** Driver/vendor guard: send to that app's sign-in and come back afterwards. */
+export function requireRole(app, next = currentHash()) {
+  if (role() === app) return true;
+  go(`/${app}/signin`, { next });
+  return false;
+}
+
+/**
+ * Accessible input dialog. `fields` = [{ name, label, type, value, options, hint, attrs }].
+ * `validate(data)` returns { field: message }. Resolves the data, or null when cancelled.
+ */
+export function formDialog({ title, body = '', fields, confirm = 'Save', validate = () => ({}) }) {
+  return new Promise((resolve) => {
+    const dlg = $('#dialog');
+    const input = (f) => f.options
+      ? `<select id="dlg-${f.name}" name="${f.name}">${f.options.map((o) => `<option value="${escapeHtml(o.value ?? o)}" ${String(o.value ?? o) === String(f.value) ? 'selected' : ''}>${escapeHtml(o.label ?? o)}</option>`).join('')}</select>`
+      : f.type === 'checkbox'
+        ? ''
+        : `<input id="dlg-${f.name}" name="${f.name}" type="${f.type || 'text'}" value="${escapeHtml(f.value ?? '')}" ${f.attrs || ''}>`;
+    dlg.innerHTML = `<form class="dlg" novalidate>
+      <h2 id="dlg-title">${escapeHtml(title)}</h2>${body ? `<p>${escapeHtml(body)}</p>` : ''}
+      ${fields.map((f) => f.type === 'checkbox'
+        ? `<div class="field"><label class="check"><input type="checkbox" name="${f.name}" id="dlg-${f.name}"> ${escapeHtml(f.label)}</label><p class="err" id="dlg-${f.name}-err" hidden></p></div>`
+        : `<div class="field"><label for="dlg-${f.name}">${escapeHtml(f.label)}</label>${input(f)}${f.hint ? `<p class="hint">${escapeHtml(f.hint)}</p>` : ''}<p class="err" id="dlg-${f.name}-err" hidden></p></div>`).join('')}
+      <div class="dlg-actions">
+        <button type="button" value="no" class="btn btn-ghost" data-dlg="cancel">Cancel</button>
+        <button type="submit" class="btn btn-primary" data-testid="dialog-confirm">${escapeHtml(confirm)}</button>
+      </div></form>`;
+    dlg.setAttribute('aria-labelledby', 'dlg-title');
+    const form = $('form', dlg);
+    let result = null;
+    $('[data-dlg=cancel]', dlg).addEventListener('click', () => dlg.close());
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const data = readForm(form);
+      if (!showErrors(form, validate(data))) return;
+      result = data;
+      dlg.close();
+    });
+    dlg.addEventListener('close', () => resolve(result), { once: true });
+    dlg.showModal();
+    $('input,select', dlg)?.focus();
   });
 }

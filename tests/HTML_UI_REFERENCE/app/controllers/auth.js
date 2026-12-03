@@ -1,7 +1,8 @@
 import { $ } from '../core/html.js';
 import { go } from '../core/router.js';
-import { signInView, signUpView } from '../views/auth.js';
-import { DEMO_ACCOUNT, validateSignIn, signIn, validateSignUp, signUp, isSignedIn } from '../models/session.js';
+import { signInView, signUpView, partnerSignInView } from '../views/auth.js';
+import { DEMO_ACCOUNT, DRIVER_ACCOUNTS, VENDOR_ACCOUNT, validateSignIn, signIn, validateSignUp, signUp, isSignedIn, role } from '../models/session.js';
+import { catalog } from '../models/catalog.js';
 import { readForm, showErrors, setLoading, toast, wait } from './ui.js';
 
 // One-shot handoff from sign-up to sign-in (kept in memory, never in the URL).
@@ -72,4 +73,48 @@ export function mountSignUp(root, { query }) {
     handoff = { notice: 'Your HatidKo account is ready. Please sign in.', contact: data.contact };
     go('/signin', { next });
   });
+}
+
+/* ---------- driver & vendor sign-in ---------- */
+export function mountPartnerSignIn(app) {
+  return (root, { query }) => {
+    const next = query.next && query.next.startsWith(`#/${app}`) ? query.next : `#/${app}`;
+    if (role() === app) { location.hash = next; return; }
+    root.innerHTML = partnerSignInView({ app, next, stores: catalog.stores, drivers: DRIVER_ACCOUNTS, vendor: VENDOR_ACCOUNT });
+    const form = $('#partner-form', root);
+    root.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-action]');
+      if (!t) return;
+      if (t.dataset.action === 'use-demo') {
+        const acc = app === 'driver' ? DRIVER_ACCOUNTS.find((d) => d.contact === t.dataset.contact) : VENDOR_ACCOUNT;
+        form.contact.value = acc.contact; form.password.value = acc.password;
+        form.querySelector('[type=submit]').focus();
+      }
+      if (t.dataset.action === 'toggle-pw') {
+        const show = form.password.type === 'password';
+        form.password.type = show ? 'text' : 'password';
+        t.setAttribute('aria-pressed', String(show));
+        t.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      }
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = readForm(form);
+      const alert = $('.form-alert', form);
+      alert.innerHTML = '';
+      if (!showErrors(form, validateSignIn(data))) return;
+      const btn = form.querySelector('[type=submit]');
+      setLoading(btn, true, 'Signing in…');
+      await wait(450);
+      const res = signIn(data, { simulate: data.simulate === 'network' ? 'network' : 'success', role: app, storeId: data.storeId });
+      setLoading(btn, false);
+      if (!res.ok) {
+        alert.innerHTML = `<div class="alert alert-error" role="alert">${res.error}</div>`;
+        form.password.value = ''; form.password.focus();
+        return;
+      }
+      toast(app === 'driver' ? 'Signed in. Go online to receive requests.' : 'Signed in to your store.', 'success');
+      location.hash = next;
+    });
+  };
 }

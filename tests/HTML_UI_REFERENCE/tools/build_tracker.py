@@ -20,7 +20,7 @@ OUT = QA / "HatidKo_Rebuild_QA_Tracker.xlsx"
 RESULTS = {r["id"]: r for r in json.loads((QA / "evidence" / "e2e-results.json").read_text("utf-8"))}
 REPO_ISSUES = "https://github.com/j3tro/haritdko-rebuild/issues"
 LEGACY = "HatidKo/app/"  # read-only legacy project root (relative to c:/laragon/www/HATIDKOREBUILD)
-DRAFT = {"epic": "tickets/DRAFT-001.md", "bug6": "tickets/DRAFT-002.md", "ci4": "tickets/DRAFT-003.md"}
+DRAFT = {"epic": "tickets/DRAFT-001.md", "bug6": "tickets/DRAFT-002.md", "ci4": "tickets/DRAFT-003.md", "partner": "tickets/DRAFT-004.md"}
 
 GREEN, ORANGE = "0E7A3D", "F7861B"
 
@@ -58,6 +58,20 @@ FEATURES = [
     ("F-30", "Assets", "Real photos with recorded source and attribution", "New", "P2", "Every photo has author, licence, source in photos.json and Photo credits page"),
     ("F-31", "Cross-cutting", "Resettable demo; no credentials/personal data persisted", "New", "P1", "Only cart ids/qty in localStorage; Reset demo clears it"),
     ("F-32", "Cross-cutting", "Philippine peso formatting", "Pabili error text uses ₱number_format (L126)", "P2", "en-PH ₱1,234.00 across summaries"),
+    ("F-33", "Driver app", "Driver sign-in, role guard and driver navigation (Jobs, Earnings, Active job, Trips, Account)", "Routes.php L183, L462 (auth:driver group)", "P1", "Validation and wrong-password errors; guarded pages return after sign-in; 5-item driver nav"),
+    ("F-34", "Driver app", "Go online/offline and service preferences", "DriverWebController::toggleOnline; DriverBookingController::saveServicePreferences (Routes.php L185-188)", "P1", "Accessible switch; status chip; preferences filter requests"),
+    ("F-35", "Driver app", "Incoming requests from customers; accept; step-by-step lifecycle visible to the customer live", "DriverBookingController incoming/accept/arrived/start/complete (Routes.php L189, L218-222)", "P1", "Customer booking appears for the online driver; accept shows real driver to customer; each step updates both sides"),
+    ("F-36", "Driver app", "Request matching by vehicle and preferences; decline", "DriverBookingController::decline (L203); service-preferences", "P1", "Car rides only to car drivers; preference off hides with hint; declined request disappears"),
+    ("F-37", "Driver app", "Pabili purchase with receipt; Padala proof of delivery", "start-pabili-purchase, pabili-receipt (L191-202); DriverFoodDeliveryController::complete", "P1", "Receipt within budget + photo required; proof required; customer sees receipt/proof"),
+    ("F-38", "Driver app", "Cancellations: customer cancels after accept; driver releases job", "DriverBookingController::cancel (L223)", "P2", "Driver informed of customer cancel; released job returns to dispatch"),
+    ("F-39", "Driver app", "Earnings, 7-day chart, trips history, withdrawal request", "DriverEarningsController, DriverWalletController::requestWithdrawal (L462-475)", "P2", "Seeded history; withdrawal min ₱100 and max balance; pending status"),
+    ("F-40", "Vendor app", "Vendor sign-in with demo store choice, guard and vendor navigation", "Routes.php L495 (auth:merchant group)", "P1", "Store chosen at sign-in; guarded pages return; 5-item vendor nav"),
+    ("F-41", "Vendor app", "Order handling: accept with prep time, preparing, ready (dispatch), reject with reason", "MerchantOrderController accept/preparing/prepared/reject (Routes.php L795-799)", "P1", "Each vendor action updates the customer live; reject reason shown; sales update after delivery"),
+    ("F-42", "Vendor app", "Menu availability, price edit, store open/closed reflected in the customer marketplace", "MerchantProductController::update; MerchantStoreController::toggleOpen (L496-506)", "P1", "Sold out/closed blocks adding and checkout; price change shows live; inputs validated"),
+    ("F-43", "Marketplace", "Multi-store cart becomes one order per store", "Legacy one merchant per order (see L-09)", "P2", "2-store cart → 2 orders; each vendor sees only its own"),
+    ("F-44", "Simulator", "Bots stand in for missing driver/vendor; legacy no-rider timeout; skip-ahead control", "'No rider accepted within 90 seconds' (CustomerRideController)", "P1", "No partner tabs → order auto-delivers; bots never take steps a real partner can; timeout → No rider found"),
+    ("F-45", "Simulator", "simulator.html: customer, vendor and driver side by side with presence, live board and event log", "Prototype only", "P1", "3 signed-in frames; presence and log update live; phone layout uses tabs"),
+    ("F-46", "Cross-cutting", "Live sync between tabs (BroadcastChannel, memory only), late-join snapshot, cross-tab reset", "Prototype only (legacy uses server + polling/SSE)", "P1", "Late tab receives bookings; Reset demo reloads other tabs; nothing persisted"),
 ]
 EXTRA_CASES = {"F-05": ["TC-005", "TC-007"], "F-06": ["TC-008"], "F-07": ["TC-040"], "F-14": ["TC-040"], "F-20": ["TC-026"], "F-24": ["TC-036"]}
 
@@ -81,6 +95,18 @@ BUGS = [
     ("BUG-006", "Open search dropdown covers the All/Food/Items tabs", "Low", "P3",
      "1. #/market on 390×844\n2. Tap search\n3. Tap 'Items'", "Tab switches in one tap or dismiss is obvious", "First tap lands on the dropdown; Escape/outside tap needed",
      "Found automating TC-031", "TC-031, TC-036", "Open", "Ticket draft DRAFT-002 (Pending publication)"),
+    ("BUG-007", "Boolean ARIA states rendered empty (aria-checked/pressed/selected=\"\" instead of \"false\")", "Medium", "P2",
+     "1. Open #/driver signed in, offline\n2. Inspect Go online switch (or any unselected tab)", "aria-checked=\"false\"", "aria-checked=\"\" because the html tag renders false as ''",
+     "Found automating TC-052", "TC-052, TC-026", "Fixed", "Views wrap boolean ARIA values in String(); 11 attributes fixed incl. Phase 1 tabs/categories"),
+    ("BUG-008", "Console error from navigator.vibrate before any user tap", "Low", "P3",
+     "1. Open a driver tab that has not been tapped\n2. A new request arrives", "No console errors", "Chromium logs 'Blocked call to navigator.vibrate'",
+     "Found automating TC-073", "TC-073", "Fixed", "Vibrate only when navigator.userActivation.hasBeenActive"),
+    ("BUG-009", "Simulator event log did not name the driver when a ride was accepted", "Low", "P3",
+     "1. simulator.html\n2. Driver accepts a ride", "Log shows 'Pedro S. accepted'", "Log showed only the new status",
+     "Found automating TC-071", "TC-071", "Fixed", "Log combines driver change and status change"),
+    ("BUG-010", "New e2e cases compared against garbled ₱/★ text (test-suite encoding)", "Low", "P3",
+     "Merge new tests through a cp1252 stdin pipe", "Test source in UTF-8", "41 non-ASCII runs saved as mojibake; 4 cases failed falsely",
+     "qa/evidence/e2e-run.log (interim)", "TC-054, TC-057, TC-066, TC-071", "Fixed", "Test file repaired to UTF-8; app was not at fault"),
 ]
 
 # ---------------------------------------------------------------- legacy audit
@@ -109,6 +135,11 @@ AUDIT = [
     ("L-13", "Other Services", "/deliver/{token}, /track/{token}", "Merchant shares link → customer submits address → public tracking page", "CustomerDeliveryLinkController.php; Routes.php L63-68", "Source read (static)", "Source-verified public tracking route", "Rebuild offers code-based tracking only; link creation is merchant-side", "Partial"),
     ("L-14", "Other Services", "/customer/profile, locations/store, locations/{id}/delete", "Edit profile/emergency contact → add/delete saved locations", "CustomerProfileController.php; Routes.php L306-321", "Source read (static)", "Source-verified routes", "Emergency contact and avatar not built", "Partial"),
     ("L-15", "Cross-cutting", "Chat & WebRTC call endpoints", "Booking chat history/send/read; call config/start/answer/end", "Routes.php L359-380; Shared/Controllers/ChatController.php, CallController.php", "Source read (routes only)", "Source-verified endpoints exist", "Not built – prototype shows simulated call/chat toast", "Unverified runtime"),
+    ("L-16", "Driver", "/driver/dashboard, /driver/toggle-online, /driver/bookings/incoming", "Driver goes online → incoming bookings filtered by service preferences → accept or decline → arrived → start → complete; Pabili: start purchase → receipt → deliver",
+     "Config/Routes.php L183-224; Modules/Driver/Controllers/DriverBookingController.php, DriverWebController.php", "Source read (routes only)", "Source-verified endpoints and order of lifecycle actions", "Matching radius, broadcast timing and commission rules not inspected; runtime unverified", "Mirrored in models/driver.js + bookings.js"),
+    ("L-17", "Driver", "/driver/earnings, /driver/wallet/withdraw, /driver/profile", "View earnings and commission; request wallet withdrawal; edit profile/vehicle", "Routes.php L462-475; DriverEarningsController.php, DriverWalletController.php", "Source read (routes only)", "Source-verified pages exist", "Commission %, minimum withdrawal and payout schedule unverified – prototype uses samples (80%, ₱100)", "Inferred values labelled as samples"),
+    ("L-18", "Merchant", "/merchant/dashboard, /merchant/orders/(:id)/accept|reject|preparing|prepared|dispatch", "Merchant accepts with preparation_minutes → preparing → prepared (dispatched to drivers) or rejects with reason; toggle-open; products update",
+     "Routes.php L228-252, L495-523, L795-803; Modules/Merchant/Controllers/MerchantOrderController.php L61-70, L389", "Source read (static)", "Source-verified: accept takes preparation_minutes; reject takes reason; 'prepared' dispatches to drivers; Pabili/shop orders skip merchant acceptance", "GCash verification step not built; shop (non-food) merchants follow Pabili flow in legacy but prototype treats all stores alike", "Prototype statuses placed/accepted/preparing/ready map to pending/merchant_accepted/preparing/prepared"),
 ]
 
 # ---------------------------------------------------------------- work log
@@ -131,6 +162,14 @@ LOG = [
      "Run 1: 46/50 (2 app issues fixed, 2 test issues fixed); final run 50/50 PASS", "app/controllers/market.js, styles/base.css, qa/e2e/run_e2e.py", "qa/evidence/e2e-results.json, TC-*.jpg", "-", "Tracker + tickets"),
     ("2026-12-03 16:55", "Tickets + tracker", "Excel tracker and Git issue linking", "GitHub API GET issues (0 found); python tools/build_tracker.py",
      "3 drafts Pending publication (no gh CLI/token); workbook generated", "qa/tickets/*, qa/HatidKo_Rebuild_QA_Tracker.xlsx", "Formulas/dropdowns/links validated", "Issue publication needs GitHub auth", "Publish drafts when authorised"),
+    ("2026-12-03 17:00", "Push + tunnel", "push; tunnel via Cloudflare", "git commit/push (04b8ef3); cloudflared tunnel --url http://127.0.0.1:8080",
+     "Prototype pushed; temporary trycloudflare URL verified 200", "149 files", "curl 200 on index.html and app/main.js", "Quick-tunnel URL is temporary", "Backup"),
+    ("2026-12-03 18:23", "Backup", "backup HTML_UI_REFERENCE to zip", "Compress-Archive", "HTML_UI_REFERENCE_backup_20261203_182325.zip (149 files, 9.84 MB) outside the repo", "(none in repo)", "Zip entry count = source count", "-", "Phase 2"),
+    ("2026-12-03 18:40", "Phase 2 – driver & vendor apps", "Build driver and vendor accounts full UI connected to customer bookings, simulator, test all together",
+     "Read-only grep of HatidKo Routes.php + MerchantOrderController; write app/core/sync.js, models/driver|vendor|simulator.js, views+controllers, styles/partner.css, simulator.html",
+     "One codebase, three apps; BroadcastChannel memory sync; bots fill missing roles; legacy lifecycle names mapped", "app/**, styles/partner.css, styles/simulator.css, simulator.html, index.html", "Smoke: ride + order across 3 tabs, 0 console errors", "-", "E2E"),
+    ("2026-12-03 19:30", "Phase 2 – combined QA", "Test all together", "python qa/e2e/run_e2e.py (76 cases, multi-page contexts, simulator frames)",
+     "Interim failures: 3 app bugs fixed (BUG-007/008/009), test fixes incl. encoding repair (BUG-010); final full run 76/76 PASS", "app/views/*, app/controllers/driver.js, app/simulator.js, qa/e2e/run_e2e.py", "qa/evidence/e2e-results.json, TC-051…TC-076.jpg", "Session paused once; server restarted", "Tracker + README"),
     ("(gap)", "Earlier Claude Code history", "-", "-", "No earlier Claude Code history stored in the rebuild workspace; log starts with this session", "-", "-", "History unavailable", "-"),
 ]
 
@@ -188,7 +227,8 @@ def main():
                      "QA case IDs", "Git issue URL", "Remarks"], rows, "tblFeatures", [10, 14, 46, 40, 9, 46, 14, 26, 30, 40],
                 "Implementation status", ["Not Started", "In Progress", "Done", "Blocked"])
     for r in range(2, ws.max_row + 1):
-        link(ws.cell(r, 9), DRAFT["epic"], "DRAFT-001 (Pending publication)")
+        partner = int(ws.cell(r, 1).value[2:]) >= 33
+        link(ws.cell(r, 9), DRAFT["partner" if partner else "epic"], ("DRAFT-004" if partner else "DRAFT-001") + " (Pending publication)")
 
     # 2 Bugs and Issues
     ws = wb.create_sheet("Bugs and Issues")
@@ -209,13 +249,14 @@ def main():
 
     # 3 QA Test Cases
     ws = wb.create_sheet("QA Test Cases")
-    pre = {"mobile": "Prototype served locally; fresh browser context; 390×844 touch", "desktop": "Fresh context; 1280×860 mouse/keyboard", "narrow": "Fresh context; 320×640 touch"}
+    pre = {"mobile": "Prototype served locally; fresh browser context; 390×844 touch", "desktop": "Fresh context; 1280×860 mouse/keyboard", "narrow": "Fresh context; 320×640 touch", "wide": "Fresh context; 1700×1000 (simulator.html)"}
     data_hint = "Demo account demo@hatidko.test / Demo1234; seeded catalog"
+    partner_hint = "Customer demo + driver@hatidko.test / driver2@hatidko.test / vendor@hatidko.test (pages share one browser context)"
     rows = []
     for cid in sorted(RESULTS):
         r = RESULTS[cid]
-        bug = {"TC-028": "BUG-002", "TC-031": "BUG-006", "TC-036": "BUG-005"}.get(cid, "")
-        rows.append((cid, r["feature"], r["title"], pre[r["device"]], data_hint, f"Automated: qa/e2e/run_e2e.py --only {cid}",
+        bug = {"TC-028": "BUG-002", "TC-031": "BUG-006", "TC-036": "BUG-005", "TC-052": "BUG-007", "TC-073": "BUG-008", "TC-071": "BUG-009"}.get(cid, "")
+        rows.append((cid, r["feature"], r["title"], pre[r["device"]], partner_hint if int(cid[3:]) >= 51 else data_hint, f"Automated: qa/e2e/run_e2e.py --only {cid}",
                      next((f[5] for f in FEATURES if f[0] == r["feature"]), ""), r["actual"], r["status"], bug, "",
                      r["evidence"], r["ran_at"], "Result observed in the new prototype (not legacy runtime)."))
     style_sheet(ws, ["Case ID", "Feature ID", "Scenario", "Preconditions", "Test data", "Steps", "Expected result", "Actual result",
@@ -223,28 +264,30 @@ def main():
                 [9, 9, 44, 28, 26, 30, 40, 50, 10, 9, 30, 22, 15, 30], "Test status", ["Pass", "Fail", "Blocked", "Not Run"])
     for r in range(2, ws.max_row + 1):
         cid = ws.cell(r, 1).value
-        link(ws.cell(r, 11), DRAFT["bug6"] if cid in ("TC-031", "TC-036") else DRAFT["epic"],
-             ("DRAFT-002" if cid in ("TC-031", "TC-036") else "DRAFT-001") + " (Pending publication)")
+        key, label = ("bug6", "DRAFT-002") if cid in ("TC-031", "TC-036") else ("partner", "DRAFT-004") if int(cid[3:]) >= 51 else ("epic", "DRAFT-001")
+        link(ws.cell(r, 11), DRAFT[key], label + " (Pending publication)")
         ev = ws.cell(r, 12).value
         if ev:
             link(ws.cell(r, 12), ev[3:], ev[3:])
 
     # 4 Git Issue Links
     ws = wb.create_sheet("Git Issue Links")
-    epic_cases = ", ".join(sorted(RESULTS))
+    epic_cases = ", ".join(c for c in sorted(RESULTS) if int(c[3:]) <= 50)
+    partner_cases = ", ".join(c for c in sorted(RESULTS) if int(c[3:]) > 50)
     rows = [
         ("DRAFT-001", "Customer UI prototype (HTML/CSS/JS) – acceptance and QA tracking", "", "F-01 … F-32; " + epic_cases, "Pending publication",
-         "main (repo default); prototype not yet committed", "Tracker: " + REPO_ISSUES),
+         "main @ 04b8ef3", "Tracker: " + REPO_ISSUES),
         ("DRAFT-002", "Marketplace: open search dropdown covers the All/Food/Items tabs", "", "F-24, F-27; TC-031, TC-036; BUG-006", "Pending publication", "-", "Tracker: " + REPO_ISSUES),
         ("DRAFT-003", "Wire the UI prototype into CodeIgniter 4 and verify legacy runtime parity", "", "F-04, F-05, F-09, F-10, F-11, F-19; TC-003, TC-005, TC-006, TC-012, TC-017, TC-019, TC-040", "Pending publication", "-", "Tracker: " + REPO_ISSUES),
+        ("DRAFT-004", "Driver and vendor apps connected to customer bookings + simulator – acceptance and QA tracking", "", "F-33 … F-46; " + partner_cases + "; BUG-007…BUG-010", "Pending publication", "main (not yet committed)", "Tracker: " + REPO_ISSUES),
     ]
     style_sheet(ws, ["Issue number or key", "Title", "Tracker URL", "Related feature and QA case IDs", "Issue status", "Branch / commit / PR", "Remarks"],
                 rows, "tblIssues", [18, 50, 34, 60, 18, 30, 44], "Issue status", ["Pending publication", "Open", "In Progress", "Closed"])
-    for r, key in zip(range(2, 5), ("epic", "bug6", "ci4")):
+    for r, key in zip(range(2, 6), ("epic", "bug6", "ci4", "partner")):
         link(ws.cell(r, 3), DRAFT[key], f"{DRAFT[key]} (draft file)")
-    ws.cell(6, 1).value = ("Issue numbers will be filled in only after GitHub returns them. Existing issues checked on "
+    ws.cell(7, 1).value = ("Issue numbers will be filled in only after GitHub returns them. Existing issues checked on "
                            f"{datetime.now():%Y-%m-%d}: 0 found at {REPO_ISSUES}. Publication needs an authenticated gh CLI or token.")
-    ws.cell(6, 1).font = Font(italic=True, color="5D6D63")
+    ws.cell(7, 1).font = Font(italic=True, color="5D6D63")
 
     # 5 Legacy Flow Audit
     ws = wb.create_sheet("Legacy Flow Audit")

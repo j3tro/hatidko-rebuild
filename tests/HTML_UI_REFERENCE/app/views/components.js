@@ -28,8 +28,41 @@ export function topBar({ signedIn, firstName, cartCount, next }) {
     <div class="top-actions">${auth}${cart}</div>`;
 }
 
-export function bottomNav(active) {
-  return html`<ul>${NAV.map((n) => html`
+export const DRIVER_NAV = [
+  { key: 'd-home', label: 'Jobs', icon: 'grid', path: '/driver' },
+  { key: 'd-earn', label: 'Earnings', icon: 'wallet', path: '/driver/earnings' },
+  { key: 'd-active', label: 'Active job', icon: 'route', path: '/driver/active' },
+  { key: 'd-trips', label: 'Trips', icon: 'history', path: '/driver/trips' },
+  { key: 'd-account', label: 'Account', icon: 'user', path: '/driver/account' },
+];
+
+export const VENDOR_NAV = [
+  { key: 'v-home', label: 'Dashboard', icon: 'grid', path: '/vendor' },
+  { key: 'v-menu', label: 'Menu', icon: 'tag', path: '/vendor/menu' },
+  { key: 'v-orders', label: 'Orders', icon: 'receipt', path: '/vendor/orders' },
+  { key: 'v-sales', label: 'Sales', icon: 'wallet', path: '/vendor/sales' },
+  { key: 'v-store', label: 'Store', icon: 'store', path: '/vendor/store' },
+];
+
+/** Top bar for the driver and vendor apps: brand, role badge, live status, sign out. */
+export function partnerTopBar({ app, signedIn, firstName, status, badge = 0 }) {
+  const role = app === 'driver' ? 'Driver' : 'Vendor';
+  return html`
+    <a class="brand" href="#/${app}" aria-label="${`HatidKo ${role} home`}">
+      <img src="assets/brand/hatidko-brand.webp" alt="" width="40" height="40">
+      <span class="brand-word"><span class="g">Hatid</span><span class="o">Ko</span></span>
+      <span class="role-badge role-${app}">${role}</span>
+    </a>
+    <div class="top-actions">
+      ${signedIn ? html`${status || ''}
+        ${badge ? html`<a class="cart-btn" href="#/${app === 'driver' ? 'driver' : 'vendor/orders'}" aria-label="${`${badge} new ${app === 'driver' ? 'requests' : 'orders'}`}" data-testid="partner-badge">${icon('alert')}<span class="cart-badge">${badge}</span></a>` : ''}
+        <button type="button" class="btn btn-ghost btn-sm" data-action="sign-out" data-testid="sign-out" aria-label="${`Sign out ${firstName}`}">Sign Out</button>`
+      : html`<a class="btn btn-ghost btn-sm" href="#/">Customer app</a>`}
+    </div>`;
+}
+
+export function bottomNav(active, items = NAV) {
+  return html`<ul>${items.map((n) => html`
     <li><a href="#${n.path}" class="${n.key === active ? 'active' : ''}" ${n.key === active ? raw('aria-current="page"') : ''} data-testid="nav-${n.key}">
       <span class="nav-ico">${icon(n.icon)}</span><span class="nav-label">${n.label}</span>
     </a></li>`)}</ul>`;

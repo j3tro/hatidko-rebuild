@@ -79,3 +79,14 @@
 2026-12-03 16:53:20 [WORK ] Step 11: writing README.md (launch command, demo flows, reset, structure, assumptions)
 2026-12-03 16:54:29 [DONE ] README.md written. Legacy HatidKo check: 0 files modified (read-only confirmed). Prototype not committed (no commit requested).
 2026-12-03 16:54:29 [END  ] All steps complete. Server still running at http://127.0.0.1:8080/index.html
+2026-12-03 16:57:25 [DONE ] Committed and pushed prototype to origin/main (04b8ef3)
+2026-12-03 17:18:07 [DONE ] Cloudflare quick tunnel live: https://temporarily-throwing-wave-parliamentary.trycloudflare.com/index.html
+2026-12-03 18:55:43 [PLAN ] === Phase 2: Driver + Vendor apps connected to customer bookings, simulator, combined tests ===
+2026-12-03 18:55:43 [PLAN ] Legacy read-only check: driver routes (toggle-online, incoming, accept/decline, arrived/start/complete, pabili start-purchase/receipt, earnings, wallet withdraw) and merchant routes (toggle-open, accept w/ preparation_minutes, preparing, prepared->dispatch, reject w/ reason, products update) source-verified in HatidKo/app/Config/Routes.php + MerchantOrderController.php
+2026-12-03 18:55:43 [PLAN ] Steps: 1 sync layer (BroadcastChannel, memory only) 2 bookings/session/driver/vendor models 3 bot engine 4 driver UI 5 vendor UI 6 customer wiring (live detail, split checkout) 7 simulator.html 8 e2e multi-page tests 9 tracker/README/tickets
+2026-12-03 19:04:25 [DONE ] Step 1-6 code written: core/sync.js, models (session roles, bookings w/ rev+broadcast, driver, vendor, simulator bots), driver + vendor views/controllers, customer live tracking + split checkout, main.js routing for 3 apps
+2026-12-03 19:04:25 [WORK ] Step 7: styles/partner.css (driver/vendor UI) + simulator.html
+2026-12-03 19:12:08 [TEST ] Step 8: running new cases TC-051..TC-076 (driver, vendor, simulator, cross-tab)
+2026-12-03 19:30:13 [RUN  ] Resumed after pause: server restarted, running full e2e suite (76 cases)
+2026-12-03 19:38:15 [DONE ] Full e2e run 76/76 PASS (50 regression + 26 driver/vendor/simulator). Fixed BUG-007 (boolean ARIA), BUG-008 (vibrate console error), BUG-009 (sim log), BUG-010 (test encoding)
+2026-12-03 19:38:15 [DONE ] Tracker rebuilt + Excel recalculated: 46/46 features Done, 76/76 Pass, 1 open bug (BUG-006), 4 drafts Pending publication, 205 links 0 broken. README + DRAFT-004 written

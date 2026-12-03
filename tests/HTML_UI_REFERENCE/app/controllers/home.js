@@ -4,7 +4,9 @@ import { state, resetDemo } from '../core/store.js';
 import { go } from '../core/router.js';
 import { catalog, getStore } from '../models/catalog.js';
 import { qtyOf } from '../models/cart.js';
-import { getBooking, statusLabel, SERVICE_NAMES } from '../models/bookings.js';
+import { getBooking, statusLabel, SERVICE_NAMES, myBookings } from '../models/bookings.js';
+import { send } from '../core/sync.js';
+import { isSignedIn } from '../models/session.js';
 import { PHOTOS } from '../data/photos.js';
 import { homeView } from '../views/home.js';
 import { servicesView, walletView, trackView, profileView, creditsView } from '../views/services.js';
@@ -17,7 +19,7 @@ export function mountHome(root) {
   const featured = catalog.stores.filter((s) => s.isOpen).filter((_, i) => i % 5 === 0).slice(0, 8);
   const popular = [...catalog.products].filter((p) => p.available).sort((a, b) => b.sold - a.sold).slice(0, 8);
   root.innerHTML = homeView({
-    session: state.session, recent: state.bookings.slice(0, 3), stores: featured, products: popular, getStore, qtyOf,
+    session: isSignedIn() ? state.session : null, recent: myBookings().slice(0, 3), stores: featured, products: popular, getStore, qtyOf,
   });
   wireAddButtons(root);
 }
@@ -29,8 +31,8 @@ export function mountServices(root) {
     if (!t) return;
     if (t.dataset.action === 'concept') toast(`${t.dataset.name} is a demo concept and is not bookable yet.`, 'info');
     if (t.dataset.action === 'reset') {
-      const ok = await confirmDialog({ title: 'Reset the demo?', body: 'This clears your cart, bookings and sign-in, then reloads the prototype.', confirm: 'Reset demo', danger: true });
-      if (ok) { resetDemo(); location.hash = '#/'; location.reload(); }
+      const ok = await confirmDialog({ title: 'Reset the demo?', body: 'This clears the cart, bookings and sign-in, then reloads every open HatidKo tab (customer, driver, vendor, simulator).', confirm: 'Reset demo', danger: true });
+      if (ok) { send('reset'); resetDemo(); location.hash = '#/'; location.reload(); }
     }
   });
 }

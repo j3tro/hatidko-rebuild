@@ -27,10 +27,18 @@ export function servicesView() {
     <p class="hint">Demo concepts are proposals and are not part of the legacy HatidKo app.</p>
   </section>
   <section class="section">
+    <h2 class="label-head">Partner apps</h2>
+    <ul class="svc-list">
+      <li><a class="svc" href="#/driver" data-testid="open-driver"><span class="svc-ico">${icon('ride')}</span><span><strong>Driver app</strong><small>Go online, accept requests, earnings</small></span>${icon('chev')}</a></li>
+      <li><a class="svc" href="#/vendor" data-testid="open-vendor"><span class="svc-ico">${icon('store')}</span><span><strong>Vendor app</strong><small>Orders, menu, sales and store status</small></span>${icon('chev')}</a></li>
+      <li><a class="svc" href="simulator.html" target="_top" data-testid="open-simulator"><span class="svc-ico">${icon('monitor')}</span><span><strong>Simulator</strong><small>Customer, vendor and driver side by side, live</small></span>${icon('chev')}</a></li>
+    </ul>
+  </section>
+  <section class="section">
     <h2 class="label-head">About this prototype</h2>
     <ul class="svc-list">
       <li><a class="svc" href="#/credits"><span class="svc-ico">${icon('image')}</span><span><strong>Photo credits</strong><small>Sources and licences for every photo</small></span>${icon('chev')}</a></li>
-      <li><button type="button" class="svc" data-action="reset" data-testid="reset-demo"><span class="svc-ico">${icon('refresh')}</span><span><strong>Reset demo</strong><small>Clear cart, bookings and sign-in</small></span>${icon('chev')}</button></li>
+      <li><button type="button" class="svc" data-action="reset" data-testid="reset-demo"><span class="svc-ico">${icon('refresh')}</span><span><strong>Reset demo</strong><small>Clear cart, bookings and sign-in in every open HatidKo tab</small></span>${icon('chev')}</button></li>
     </ul>
   </section>`;
 }

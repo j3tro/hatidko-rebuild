@@ -23,7 +23,7 @@ export function marketView(s) {
         </div>
       </form>
       <div class="tabs" role="tablist" aria-label="Product type">${TABS.map(([k, l]) => html`
-        <button type="button" role="tab" class="tab ${s.tab === k ? 'active' : ''}" aria-selected="${s.tab === k}" data-action="tab" data-tab="${k}" data-testid="tab-${k}">${l}</button>`)}
+        <button type="button" role="tab" class="tab ${s.tab === k ? 'active' : ''}" aria-selected="${String(s.tab === k)}" data-action="tab" data-tab="${k}" data-testid="tab-${k}">${l}</button>`)}
       </div>
     </div>
     <div class="filters" id="filters">${filtersView(s)}</div>
@@ -37,9 +37,9 @@ export function filtersView(s) {
     : [[s.tab === 'food' ? 'Food' : 'Items', s.categories]];
   return html`
   <div class="cat-row scroll-x" role="group" aria-label="Categories">
-    <button type="button" class="cat ${!s.cat ? 'active' : ''}" data-action="cat" data-cat="" aria-pressed="${!s.cat}">${icon('grid')}All categories</button>
+    <button type="button" class="cat ${!s.cat ? 'active' : ''}" data-action="cat" data-cat="" aria-pressed="${String(!s.cat)}">${icon('grid')}All categories</button>
     ${groups.map(([label, cats]) => html`<span class="cat-group" aria-hidden="true">${label}</span>${cats.map((c) => html`
-      <button type="button" class="cat ${s.cat === c.key ? 'active' : ''}" data-action="cat" data-cat="${c.key}" aria-pressed="${s.cat === c.key}" data-testid="cat-${c.key}">${icon(c.icon)}${c.label}</button>`)}`)}
+      <button type="button" class="cat ${s.cat === c.key ? 'active' : ''}" data-action="cat" data-cat="${c.key}" aria-pressed="${String(s.cat === c.key)}" data-testid="cat-${c.key}">${icon(c.icon)}${c.label}</button>`)}`)}
   </div>
   <div class="tag-filter">
     <label for="tag-input" class="tag-label">${icon('tag')} Tags <small class="muted">${s.tab === 'all' ? '(food and item tags)' : s.tab === 'food' ? '(food tags)' : '(item tags)'}</small></label>
@@ -132,6 +132,7 @@ export function cartView(sum) {
       <ul class="cart-lines">${g.lines.map((l) => html`<li class="cart-line" data-testid="cart-line" data-id="${l.product.id}">
         ${img(l.product.image, '', 'cart-img')}
         <div class="cl-main"><a href="#/market/product/${l.product.id}">${l.product.name}</a><small>${peso(l.product.price)} each</small>
+          ${l.blocked ? html`<small class="line-warn" data-testid="line-blocked">${g.store.isOpen ? 'Sold out: remove to check out' : 'Store closed: remove to check out'}</small>` : ''}
           <div class="stepper sm" role="group" aria-label="${`Quantity for ${l.product.name}`}">
             <button type="button" class="icon-btn" data-action="dec" data-id="${l.product.id}" aria-label="${l.qty === 1 ? `Remove ${l.product.name}` : `Decrease ${l.product.name}`}">${icon(l.qty === 1 ? 'trash' : 'minus')}</button>
             <output data-testid="line-qty">${l.qty}</output>
@@ -142,7 +143,11 @@ export function cartView(sum) {
       <p class="cart-sub">Subtotal <strong>${peso(g.subtotal)}</strong> · Delivery ${peso(g.store.deliveryFee)}</p>
     </section>`)}
     <section class="card">${summaryRows([['Subtotal', html`<span data-testid="cart-subtotal">${peso(sum.subtotal)}</span>`], [`Delivery (${plural(sum.groups.length, 'store')})`, peso(sum.delivery)], ['Service fee', peso(sum.service)]], 'Total', sum.total)}</section>
-    <div class="sticky-cta"><button type="button" class="btn btn-ghost" data-action="clear-cart">Clear</button><a class="btn btn-primary btn-lg grow" href="#/checkout" data-testid="checkout-btn">Checkout · ${peso(sum.total)}</a></div>
+    ${sum.blocked.length ? html`<div class="alert alert-error" role="alert" data-testid="cart-blocked">${icon('alert')}<div><strong>Some items can't be ordered right now.</strong><br>${sum.blocked.map((b) => `${b.name} (${b.reason})`).join(', ')}. Remove them to check out.</div></div>` : ''}
+    ${sum.groups.length > 1 ? html`<p class="hint">${icon('info')} Each store prepares its own order, so you'll get ${sum.groups.length} separate orders and riders.</p>` : ''}
+    <div class="sticky-cta"><button type="button" class="btn btn-ghost" data-action="clear-cart">Clear</button>${sum.blocked.length
+      ? html`<button type="button" class="btn btn-primary btn-lg grow" disabled data-testid="checkout-btn">Checkout · ${peso(sum.total)}</button>`
+      : html`<a class="btn btn-primary btn-lg grow" href="#/checkout" data-testid="checkout-btn">Checkout · ${peso(sum.total)}</a>`}</div>
   </div>`;
 }
 

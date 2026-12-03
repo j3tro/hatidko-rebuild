@@ -8,7 +8,7 @@
     "actual": "Sign In / Sign Up / cart at top right; cart aria-label 'Shopping cart, 0 items'",
     "seconds": 0.6,
     "evidence": "qa/evidence/TC-001.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-002",
@@ -19,7 +19,7 @@
     "actual": "5 items in order, active state set, last control clears the nav by 36px",
     "seconds": 1.0,
     "evidence": "qa/evidence/TC-002.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-003",
@@ -28,9 +28,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "Empty submit shows 5+ errors; bad contact, short password and mismatch flagged",
-    "seconds": 0.7,
+    "seconds": 0.8,
     "evidence": "qa/evidence/TC-003.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-004",
@@ -39,9 +39,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "Duplicate contact shows 'An account with that email or mobile number already exists.'",
-    "seconds": 0.7,
+    "seconds": 0.8,
     "evidence": "qa/evidence/TC-004.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-005",
@@ -52,7 +52,7 @@
     "actual": "Sign-up OK → Sign In with notice + prefilled mobile → signed in as Maria",
     "seconds": 2.2,
     "evidence": "qa/evidence/TC-005.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-006",
@@ -61,9 +61,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "Format error inline; wrong password shows 'Invalid email or password.' and clears password",
-    "seconds": 1.4,
+    "seconds": 1.5,
     "evidence": "qa/evidence/TC-006.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-007",
@@ -72,9 +72,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "Simulated network error alert shown; user stays signed out and can retry",
-    "seconds": 1.4,
+    "seconds": 1.5,
     "evidence": "qa/evidence/TC-007.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-008",
@@ -83,9 +83,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "Signed-in: Sign Out + cart; after Sign Out: Sign In + Sign Up + toast",
-    "seconds": 1.7,
+    "seconds": 1.8,
     "evidence": "qa/evidence/TC-008.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-009",
@@ -96,7 +96,7 @@
     "actual": "Redirected to Sign In with hint, returned to ride review with draft intact",
     "seconds": 1.8,
     "evidence": "qa/evidence/TC-009.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-010",
@@ -105,9 +105,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "5 tiles, guest CTA, 3 recent bookings after sign-in, search shortcut focuses marketplace search",
-    "seconds": 1.6,
+    "seconds": 1.7,
     "evidence": "qa/evidence/TC-010.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-011",
@@ -116,9 +116,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "Required, same-place and Motorcycle 1-passenger limit errors shown",
-    "seconds": 0.7,
+    "seconds": 0.8,
     "evidence": "qa/evidence/TC-011.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-012",
@@ -127,9 +127,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "Car fare ₱202.00 matches review; booking created; status advanced to 'Rider is on the way' with rider card",
-    "seconds": 3.1,
+    "seconds": 3.3,
     "evidence": "qa/evidence/TC-012.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-013",
@@ -138,9 +138,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "No rider found + 90 s message shown; Retry returns to 'Finding you a rider'",
-    "seconds": 3.0,
+    "seconds": 3.1,
     "evidence": "qa/evidence/TC-013.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-014",
@@ -149,9 +149,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "Error alert, still on review, button reads 'Try again'",
-    "seconds": 2.9,
+    "seconds": 3.0,
     "evidence": "qa/evidence/TC-014.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-015",
@@ -160,9 +160,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "Empty list, GCash-without-budget and >₱2,000 errors shown (legacy rules)",
-    "seconds": 0.7,
+    "seconds": 0.8,
     "evidence": "qa/evidence/TC-015.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-016",
@@ -171,9 +171,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "10 rows max; Add item disabled; counter 10/10",
-    "seconds": 0.9,
+    "seconds": 1.0,
     "evidence": "qa/evidence/TC-016.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-017",
@@ -182,9 +182,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "Review lists 2 items + ₱30.00 fee; Pabili booking created with status 'Finding a rider'",
-    "seconds": 2.8,
+    "seconds": 2.9,
     "evidence": "qa/evidence/TC-017.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-018",
@@ -193,9 +193,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "Address, mobile, description and weight (incl. 20 kg max) errors shown",
-    "seconds": 0.8,
+    "seconds": 0.7,
     "evidence": "qa/evidence/TC-018.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-019",
@@ -204,9 +204,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "Charges show size/weight/fragile; tracking reached 'Parcel delivered'; 5-star rating saved",
-    "seconds": 3.3,
+    "seconds": 3.4,
     "evidence": "qa/evidence/TC-019.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-020",
@@ -217,7 +217,7 @@
     "actual": "6 legacy-derived services + 2 services labelled 'Demo concept'",
     "seconds": 0.7,
     "evidence": "qa/evidence/TC-020.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-021",
@@ -226,9 +226,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "Validation OK; top-up pending then approved; balance ₱250.00 → ₱450.00",
-    "seconds": 5.1,
+    "seconds": 5.3,
     "evidence": "qa/evidence/TC-021.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-022",
@@ -239,7 +239,7 @@
     "actual": "PD-SEED2 shows 'Parcel delivered' without sign-in; unknown code shows error",
     "seconds": 0.9,
     "evidence": "qa/evidence/TC-022.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:30"
   },
   {
     "id": "TC-023",
@@ -250,7 +250,7 @@
     "actual": "4 rows (3 seeded + new); Active=1; detail opens; cancel dialog → Cancelled; service filter works",
     "seconds": 4.2,
     "evidence": "qa/evidence/TC-023.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-024",
@@ -259,9 +259,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "50 stores / 500 products (300 food, 200 items); IDs unique; vendors valid; 46 image files load",
-    "seconds": 0.3,
+    "seconds": 0.4,
     "evidence": "qa/evidence/TC-024.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-025",
@@ -270,9 +270,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "All tab selected by default; '500 products in All'",
-    "seconds": 0.5,
+    "seconds": 0.6,
     "evidence": "qa/evidence/TC-025.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-026",
@@ -281,9 +281,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "All shows FOOD/ITEMS groups; Food=300 with 10 food categories; Items=200 with 10 item categories",
-    "seconds": 1.0,
+    "seconds": 1.1,
     "evidence": "qa/evidence/TC-026.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-027",
@@ -292,9 +292,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "Pizza & Pasta → 30 products; chip aria-pressed=true",
-    "seconds": 0.7,
+    "seconds": 0.9,
     "evidence": "qa/evidence/TC-027.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-028",
@@ -303,9 +303,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "Spicy Food chip (17), + Pork (4); Backspace & chip click remove; Clear filters back to 300",
-    "seconds": 2.0,
+    "seconds": 2.1,
     "evidence": "qa/evidence/TC-028.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-029",
@@ -314,9 +314,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "Item tag removed on switching to Food, with explanatory toast",
-    "seconds": 0.8,
+    "seconds": 1.0,
     "evidence": "qa/evidence/TC-029.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-030",
@@ -327,7 +327,7 @@
     "actual": "'chicken' + Food + Rice Meals → 12 products; 'zzzqqq' → empty state; Reset filters → 300",
     "seconds": 1.5,
     "evidence": "qa/evidence/TC-030.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-031",
@@ -336,9 +336,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "'pan' → 8 product suggestions, 0 vendors; 'Kusina' (vendor word) → no results; Items tab shows items only",
-    "seconds": 1.7,
+    "seconds": 1.8,
     "evidence": "qa/evidence/TC-031.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-032",
@@ -347,9 +347,9 @@
     "device": "desktop",
     "status": "Pass",
     "actual": "Hover opened 8 sample terms; 'Milk tea' ran the product search",
-    "seconds": 1.1,
+    "seconds": 1.3,
     "evidence": "qa/evidence/TC-032.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-033",
@@ -358,9 +358,9 @@
     "device": "desktop",
     "status": "Pass",
     "actual": "Tab reached search; dropdown open with aria-expanded=true",
-    "seconds": 0.6,
+    "seconds": 0.7,
     "evidence": "qa/evidence/TC-033.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-034",
@@ -369,9 +369,9 @@
     "device": "desktop",
     "status": "Pass",
     "actual": "ArrowDown/Up highlighted option, Enter opened 'Wintermelon Milk Tea', Escape closed the list",
-    "seconds": 1.4,
+    "seconds": 1.5,
     "evidence": "qa/evidence/TC-034.jpg",
-    "ran_at": "2026-12-03 16:51"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-035",
@@ -382,7 +382,7 @@
     "actual": "Query submitted → '2 products for “power bank”', URL updated",
     "seconds": 1.0,
     "evidence": "qa/evidence/TC-035.jpg",
-    "ran_at": "2026-12-03 16:52"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-036",
@@ -391,9 +391,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "Tap opened dropdown, 248px clear of footer; tapping 'Adobo Flakes Silog' opened its detail",
-    "seconds": 1.3,
+    "seconds": 1.2,
     "evidence": "qa/evidence/TC-036.jpg",
-    "ran_at": "2026-12-03 16:52"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-037",
@@ -404,7 +404,7 @@
     "actual": "₱145.00, vendor link and tags shown; qty 2 added; badge 2 and aria-label updated; vendor link works",
     "seconds": 1.0,
     "evidence": "qa/evidence/TC-037.jpg",
-    "ran_at": "2026-12-03 16:52"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-038",
@@ -415,7 +415,7 @@
     "actual": "Demo vendor badge, 10 products, quick add updates cart",
     "seconds": 0.8,
     "evidence": "qa/evidence/TC-038.jpg",
-    "ran_at": "2026-12-03 16:52"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-039",
@@ -426,7 +426,7 @@
     "actual": "2 vendors grouped; +1 → ₱689.00; remove → ₱290.00; decrement to 0 → empty state, badge hidden",
     "seconds": 1.4,
     "evidence": "qa/evidence/TC-039.jpg",
-    "ran_at": "2026-12-03 16:52"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-040",
@@ -435,9 +435,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "Guest → Sign In → back to checkout; validation; declined + network keep cart; success creates order, clears cart",
-    "seconds": 4.8,
+    "seconds": 5.0,
     "evidence": "qa/evidence/TC-040.jpg",
-    "ran_at": "2026-12-03 16:52"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-041",
@@ -448,7 +448,7 @@
     "actual": "24 → 48 cards; button shows progress (x of 500)",
     "seconds": 0.9,
     "evidence": "qa/evidence/TC-041.jpg",
-    "ran_at": "2026-12-03 16:52"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-042",
@@ -457,9 +457,9 @@
     "device": "narrow",
     "status": "Pass",
     "actual": "9 screens fit 320 px width without horizontal scrolling",
-    "seconds": 5.1,
+    "seconds": 5.2,
     "evidence": "qa/evidence/TC-042.jpg",
-    "ran_at": "2026-12-03 16:52"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-043",
@@ -468,9 +468,9 @@
     "device": "desktop",
     "status": "Pass",
     "actual": "5 product columns at 1280 px; no overflow",
-    "seconds": 0.6,
+    "seconds": 0.7,
     "evidence": "qa/evidence/TC-043.jpg",
-    "ran_at": "2026-12-03 16:52"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-044",
@@ -481,7 +481,7 @@
     "actual": "Storage after sign-in + booking: {\"ls\":{\"hatidko-demo:v1\":\"{\\\"cart\\\":[{\\\"id\\\":\\\"P0002\\\",\\\"qty\\\":1}]}\"},\"ss\":{}}…",
     "seconds": 3.2,
     "evidence": "qa/evidence/TC-044.jpg",
-    "ran_at": "2026-12-03 16:52"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-045",
@@ -490,9 +490,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "46 photos credited with author, licence link and source link",
-    "seconds": 0.6,
+    "seconds": 0.7,
     "evidence": "qa/evidence/TC-045.jpg",
-    "ran_at": "2026-12-03 16:52"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-046",
@@ -503,7 +503,7 @@
     "actual": "Detail price '₱494.00' uses en-PH peso format",
     "seconds": 0.6,
     "evidence": "qa/evidence/TC-046.jpg",
-    "ran_at": "2026-12-03 16:52"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-047",
@@ -512,9 +512,9 @@
     "device": "mobile",
     "status": "Pass",
     "actual": "Padala 'Review' button sits 8px above the nav",
-    "seconds": 0.6,
+    "seconds": 0.7,
     "evidence": "qa/evidence/TC-047.jpg",
-    "ran_at": "2026-12-03 16:52"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-048",
@@ -525,7 +525,7 @@
     "actual": "Reset demo → reload → cart badge 0",
     "seconds": 1.8,
     "evidence": "qa/evidence/TC-048.jpg",
-    "ran_at": "2026-12-03 16:52"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-049",
@@ -533,10 +533,10 @@
     "title": "Order detail shows line items and simulated delivery progress",
     "device": "mobile",
     "status": "Pass",
-    "actual": "Order shows 'Chicken Tinola × 1'; progressed to Delivered",
-    "seconds": 3.2,
+    "actual": "Order shows 'Chicken Tinola × 1'; simulator steps: Store accepted your order → Store is preparing → Ready for pickup → Out for delivery → Delivered",
+    "seconds": 4.3,
     "evidence": "qa/evidence/TC-049.jpg",
-    "ran_at": "2026-12-03 16:52"
+    "ran_at": "2026-12-03 19:31"
   },
   {
     "id": "TC-050",
@@ -547,6 +547,292 @@
     "actual": "Tag/category queries return product suggestions (e.g. Adult Dog Food 3kg)",
     "seconds": 1.2,
     "evidence": "qa/evidence/TC-050.jpg",
-    "ran_at": "2026-12-03 16:52"
+    "ran_at": "2026-12-03 19:31"
+  },
+  {
+    "id": "TC-051",
+    "feature": "F-33",
+    "title": "Driver sign-in: validation, wrong password, guard returns to the page, demo driver lands on Jobs",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "Guarded page → sign-in → back to Earnings; nav ['Jobs', 'Earnings', 'Active job', 'Trips', 'Account']; starts Offline",
+    "seconds": 2.4,
+    "evidence": "qa/evidence/TC-051.jpg",
+    "ran_at": "2026-12-03 19:31"
+  },
+  {
+    "id": "TC-052",
+    "feature": "F-34",
+    "title": "Go online/offline switch and service preferences are accessible and update the status chip",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "role=switch aria-checked toggles; chip Online/Offline; waiting empty state; Ride preference aria-pressed=false",
+    "seconds": 1.5,
+    "evidence": "qa/evidence/TC-052.jpg",
+    "ran_at": "2026-12-03 19:31"
+  },
+  {
+    "id": "TC-053",
+    "feature": "F-35",
+    "title": "Customer ride reaches the online driver; bots wait; driver accepts and the customer sees the real driver",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "Job RD-5Y431001KR reached driver (earning ₱82.00); no bot takeover after 6.5 s; customer sees Pedro S. (HatidKo driver)",
+    "seconds": 16.1,
+    "evidence": "qa/evidence/TC-053.jpg",
+    "ran_at": "2026-12-03 19:32"
+  },
+  {
+    "id": "TC-054",
+    "feature": "F-35",
+    "title": "Driver ride lifecycle updates the customer live; earnings, trips and rating update",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "I've arrived at pickup → Rider has arrived; Start trip → On the trip; Complete trip → Trip completed; today ₱125.00 → ₱207.00; trip listed with 4★",
+    "seconds": 12.0,
+    "evidence": "qa/evidence/TC-054.jpg",
+    "ran_at": "2026-12-03 19:32"
+  },
+  {
+    "id": "TC-055",
+    "feature": "F-36",
+    "title": "Requests match vehicle type and service preferences",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "Car ride RD-6IMG1001U4 shown to Liza (car) only; turning Ride off hides it with a hint",
+    "seconds": 7.9,
+    "evidence": "qa/evidence/TC-055.jpg",
+    "ran_at": "2026-12-03 19:32"
+  },
+  {
+    "id": "TC-056",
+    "feature": "F-36",
+    "title": "Declined request disappears for that driver; a simulated rider then takes it",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "RD-6Q7L100133 declined by Pedro → bot rider accepted within the bot delay",
+    "seconds": 14.3,
+    "evidence": "qa/evidence/TC-056.jpg",
+    "ran_at": "2026-12-03 19:32"
+  },
+  {
+    "id": "TC-057",
+    "feature": "F-37",
+    "title": "Pabili with a real driver: start buying, receipt dialog validation, receipt shown to customer",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "Receipt over ₱450 budget and missing photo rejected; ₱432.50 saved → customer sees it; delivered",
+    "seconds": 10.2,
+    "evidence": "qa/evidence/TC-057.jpg",
+    "ran_at": "2026-12-03 19:32"
+  },
+  {
+    "id": "TC-058",
+    "feature": "F-37",
+    "title": "Padala proof of delivery is required and shown to the customer",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "Arrived → picked up → proof dialog (validation) → customer sees 'Received by Liza M.'",
+    "seconds": 10.5,
+    "evidence": "qa/evidence/TC-058.jpg",
+    "ran_at": "2026-12-03 19:33"
+  },
+  {
+    "id": "TC-059",
+    "feature": "F-38",
+    "title": "Customer cancels after the driver accepted: the driver is told and the job ends",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "Cancel after accept → driver sees: 'RD-7HMM1001L3 · The customer cancelled this booking.'",
+    "seconds": 10.6,
+    "evidence": "qa/evidence/TC-059.jpg",
+    "ran_at": "2026-12-03 19:33"
+  },
+  {
+    "id": "TC-060",
+    "feature": "F-38",
+    "title": "Driver releases a job: it returns to dispatch and the customer sees the search again",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "RD-7PXU1001ZW released → customer back to 'Finding you a rider'; request listed again",
+    "seconds": 10.0,
+    "evidence": "qa/evidence/TC-060.jpg",
+    "ran_at": "2026-12-03 19:33"
+  },
+  {
+    "id": "TC-061",
+    "feature": "F-39",
+    "title": "Driver earnings: seeded history, 7-day chart, withdrawal validation and pending request",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "Balance ₱163.00 → ₱63.00; 7 bars; < ₱100 and over-balance rejected; WD request pending",
+    "seconds": 1.6,
+    "evidence": "qa/evidence/TC-061.jpg",
+    "ran_at": "2026-12-03 19:33"
+  },
+  {
+    "id": "TC-062",
+    "feature": "F-40",
+    "title": "Vendor sign-in with store choice; guard; dashboard shows the chosen store",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "Guard → sign-in (S005) → back to Menu (10 products); dashboard 'Uling & Usok Grill'; nav ['Dashboard', 'Menu', 'Orders', 'Sales', 'Store']",
+    "seconds": 1.5,
+    "evidence": "qa/evidence/TC-062.jpg",
+    "ran_at": "2026-12-03 19:33"
+  },
+  {
+    "id": "TC-063",
+    "feature": "F-41",
+    "title": "Order flow: vendor accepts with prep time, prepares, marks ready; rider delivers; sales update",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "Accept (20 min) → preparing → ready → bot rider → Delivered; sales today ₱475.00 → ₱620.00",
+    "seconds": 30.7,
+    "evidence": "qa/evidence/TC-063.jpg",
+    "ran_at": "2026-12-03 19:33"
+  },
+  {
+    "id": "TC-064",
+    "feature": "F-41",
+    "title": "Vendor rejects with a reason: the customer sees it and cannot cancel",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "Customer alert: 'The store could not take your order' with reason 'Item out of stock'",
+    "seconds": 10.7,
+    "evidence": "qa/evidence/TC-064.jpg",
+    "ran_at": "2026-12-03 19:34"
+  },
+  {
+    "id": "TC-065",
+    "feature": "F-42",
+    "title": "Vendor marks a product sold out: customer product page and cart update live; checkout blocked",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "Sold out → product page 'sold out', no add button; cart line flagged, checkout disabled; restock clears it",
+    "seconds": 5.2,
+    "evidence": "qa/evidence/TC-065.jpg",
+    "ran_at": "2026-12-03 19:34"
+  },
+  {
+    "id": "TC-066",
+    "feature": "F-42",
+    "title": "Vendor price edit validates input and updates the customer price live",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "₱0 and 3 decimals rejected; saved ₱199.50 → customer product page shows ₱199.50",
+    "seconds": 2.1,
+    "evidence": "qa/evidence/TC-066.jpg",
+    "ran_at": "2026-12-03 19:34"
+  },
+  {
+    "id": "TC-067",
+    "feature": "F-42",
+    "title": "Vendor closes the store (with confirmation): customers cannot add; reopening restores",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "Close (confirm) → storefront 'Closed', add button gone; reopen → add button back (live)",
+    "seconds": 2.5,
+    "evidence": "qa/evidence/TC-067.jpg",
+    "ran_at": "2026-12-03 19:34"
+  },
+  {
+    "id": "TC-068",
+    "feature": "F-43",
+    "title": "Multi-store cart splits into one order per store; each vendor sees only its own",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "2-store cart → 2 orders; S001 and S031 each see exactly their own order",
+    "seconds": 11.9,
+    "evidence": "qa/evidence/TC-068.jpg",
+    "ran_at": "2026-12-03 19:34"
+  },
+  {
+    "id": "TC-069",
+    "feature": "F-44",
+    "title": "With no partner tabs, bots move an order to Delivered without any clicks",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "Auto-progress via bots: Delivered, Order placed, Out for delivery, Ready for pickup, Store accepted your order, Store is preparing",
+    "seconds": 32.6,
+    "evidence": "qa/evidence/TC-069.jpg",
+    "ran_at": "2026-12-03 19:35"
+  },
+  {
+    "id": "TC-070",
+    "feature": "F-44",
+    "title": "Simulator settings: bot drivers off keeps the search; legacy no-rider timeout fires",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "Bot drivers off → still searching after 7 s (skip button kept); 3 s timeout → 'No rider found' + Retry",
+    "seconds": 15.0,
+    "evidence": "qa/evidence/TC-070.jpg",
+    "ran_at": "2026-12-03 19:35"
+  },
+  {
+    "id": "TC-071",
+    "feature": "F-45",
+    "title": "Simulator page: three signed-in frames, presence list, live board and event log",
+    "device": "wide",
+    "status": "Pass",
+    "actual": "Frames signed in as customer/vendor/driver; presence: S001…; board + log show the ride",
+    "seconds": 7.9,
+    "evidence": "qa/evidence/TC-071.jpg",
+    "ran_at": "2026-12-03 19:35"
+  },
+  {
+    "id": "TC-072",
+    "feature": "F-45",
+    "title": "Simulator on a phone: tabs switch between the three apps and the live board",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "390 px: one app at a time; tabs switch Customer/Driver/Board; no overflow",
+    "seconds": 2.0,
+    "evidence": "qa/evidence/TC-072.jpg",
+    "ran_at": "2026-12-03 19:35"
+  },
+  {
+    "id": "TC-073",
+    "feature": "F-46",
+    "title": "A tab opened later receives existing bookings (snapshot) and can act on them",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "Driver tab opened after booking RD-AH8A1001X6 received it via snapshot and accepted it",
+    "seconds": 3.9,
+    "evidence": "qa/evidence/TC-073.jpg",
+    "ran_at": "2026-12-03 19:35"
+  },
+  {
+    "id": "TC-074",
+    "feature": "F-29",
+    "title": "Driver and vendor screens: no horizontal overflow at 320 px; nav never hides the last control",
+    "device": "narrow",
+    "status": "Pass",
+    "actual": "10 partner screens fit 320 px; last control clears the nav by 28px",
+    "seconds": 4.2,
+    "evidence": "qa/evidence/TC-074.jpg",
+    "ran_at": "2026-12-03 19:35"
+  },
+  {
+    "id": "TC-075",
+    "feature": "F-31",
+    "title": "Partner sign-ins and actions store no credentials or names in browser storage",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "Storage after driver+vendor+customer activity: {\"ls\":{\"hatidko-demo:v1\":\"{\\\"cart\\\":[]}\"},\"ss\":{}}…",
+    "seconds": 9.7,
+    "evidence": "qa/evidence/TC-075.jpg",
+    "ran_at": "2026-12-03 19:35"
+  },
+  {
+    "id": "TC-076",
+    "feature": "F-46",
+    "title": "Reset demo in one tab reloads the others (a form-signed-in driver is signed out)",
+    "device": "mobile",
+    "status": "Pass",
+    "actual": "Customer 'Reset demo' → driver tab reloaded and back at Driver sign in",
+    "seconds": 5.7,
+    "evidence": "qa/evidence/TC-076.jpg",
+    "ran_at": "2026-12-03 19:35"
   }
 ]

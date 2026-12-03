@@ -95,8 +95,60 @@ Pass  TC-047  Sticky call-to-action stays above the bottom nav on long forms
 Pass  TC-048  Reset demo clears the persisted cart
       Reset demo → reload → cart badge 0
 Pass  TC-049  Order detail shows line items and simulated delivery progress
-      Order shows 'Chicken Tinola × 1'; progressed to Delivered
+      Order shows 'Chicken Tinola × 1'; simulator steps: Store accepted your order → Store is preparing → Ready for pickup → Out for delivery → Delivered
 Pass  TC-050  Live suggestions match by tag and category, not only by name
       Tag/category queries return product suggestions (e.g. Adult Dog Food 3kg)
+Pass  TC-051  Driver sign-in: validation, wrong password, guard returns to the page, demo driver lands on Jobs
+      Guarded page → sign-in → back to Earnings; nav ['Jobs', 'Earnings', 'Active job', 'Trips', 'Account']; starts Offline
+Pass  TC-052  Go online/offline switch and service preferences are accessible and update the status chip
+      role=switch aria-checked toggles; chip Online/Offline; waiting empty state; Ride preference aria-pressed=false
+Pass  TC-053  Customer ride reaches the online driver; bots wait; driver accepts and the customer sees the real driver
+      Job RD-5Y431001KR reached driver (earning ₱82.00); no bot takeover after 6.5 s; customer sees Pedro S. (HatidKo driver)
+Pass  TC-054  Driver ride lifecycle updates the customer live; earnings, trips and rating update
+      I've arrived at pickup → Rider has arrived; Start trip → On the trip; Complete trip → Trip completed; today ₱125.00 → ₱207.00; trip listed with 4★
+Pass  TC-055  Requests match vehicle type and service preferences
+      Car ride RD-6IMG1001U4 shown to Liza (car) only; turning Ride off hides it with a hint
+Pass  TC-056  Declined request disappears for that driver; a simulated rider then takes it
+      RD-6Q7L100133 declined by Pedro → bot rider accepted within the bot delay
+Pass  TC-057  Pabili with a real driver: start buying, receipt dialog validation, receipt shown to customer
+      Receipt over ₱450 budget and missing photo rejected; ₱432.50 saved → customer sees it; delivered
+Pass  TC-058  Padala proof of delivery is required and shown to the customer
+      Arrived → picked up → proof dialog (validation) → customer sees 'Received by Liza M.'
+Pass  TC-059  Customer cancels after the driver accepted: the driver is told and the job ends
+      Cancel after accept → driver sees: 'RD-7HMM1001L3 · The customer cancelled this booking.'
+Pass  TC-060  Driver releases a job: it returns to dispatch and the customer sees the search again
+      RD-7PXU1001ZW released → customer back to 'Finding you a rider'; request listed again
+Pass  TC-061  Driver earnings: seeded history, 7-day chart, withdrawal validation and pending request
+      Balance ₱163.00 → ₱63.00; 7 bars; < ₱100 and over-balance rejected; WD request pending
+Pass  TC-062  Vendor sign-in with store choice; guard; dashboard shows the chosen store
+      Guard → sign-in (S005) → back to Menu (10 products); dashboard 'Uling & Usok Grill'; nav ['Dashboard', 'Menu', 'Orders', 'Sales', 'Store']
+Pass  TC-063  Order flow: vendor accepts with prep time, prepares, marks ready; rider delivers; sales update
+      Accept (20 min) → preparing → ready → bot rider → Delivered; sales today ₱475.00 → ₱620.00
+Pass  TC-064  Vendor rejects with a reason: the customer sees it and cannot cancel
+      Customer alert: 'The store could not take your order' with reason 'Item out of stock'
+Pass  TC-065  Vendor marks a product sold out: customer product page and cart update live; checkout blocked
+      Sold out → product page 'sold out', no add button; cart line flagged, checkout disabled; restock clears it
+Pass  TC-066  Vendor price edit validates input and updates the customer price live
+      ₱0 and 3 decimals rejected; saved ₱199.50 → customer product page shows ₱199.50
+Pass  TC-067  Vendor closes the store (with confirmation): customers cannot add; reopening restores
+      Close (confirm) → storefront 'Closed', add button gone; reopen → add button back (live)
+Pass  TC-068  Multi-store cart splits into one order per store; each vendor sees only its own
+      2-store cart → 2 orders; S001 and S031 each see exactly their own order
+Pass  TC-069  With no partner tabs, bots move an order to Delivered without any clicks
+      Auto-progress via bots: Delivered, Order placed, Out for delivery, Ready for pickup, Store accepted your order, Store is preparing
+Pass  TC-070  Simulator settings: bot drivers off keeps the search; legacy no-rider timeout fires
+      Bot drivers off → still searching after 7 s (skip button kept); 3 s timeout → 'No rider found' + Retry
+Pass  TC-071  Simulator page: three signed-in frames, presence list, live board and event log
+      Frames signed in as customer/vendor/driver; presence: S001…; board + log show the ride
+Pass  TC-072  Simulator on a phone: tabs switch between the three apps and the live board
+      390 px: one app at a time; tabs switch Customer/Driver/Board; no overflow
+Pass  TC-073  A tab opened later receives existing bookings (snapshot) and can act on them
+      Driver tab opened after booking RD-AH8A1001X6 received it via snapshot and accepted it
+Pass  TC-074  Driver and vendor screens: no horizontal overflow at 320 px; nav never hides the last control
+      10 partner screens fit 320 px; last control clears the nav by 28px
+Pass  TC-075  Partner sign-ins and actions store no credentials or names in browser storage
+      Storage after driver+vendor+customer activity: {"ls":{"hatidko-demo:v1":"{\"cart\":[]}"},"ss":{}}…
+Pass  TC-076  Reset demo in one tab reloads the others (a form-signed-in driver is signed out)
+      Customer 'Reset demo' → driver tab reloaded and back at Driver sign in
 
-50/50 passed
+76/76 passed

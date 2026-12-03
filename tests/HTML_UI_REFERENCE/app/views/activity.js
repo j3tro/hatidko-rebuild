@@ -3,7 +3,7 @@ import { peso, dateTime, titleCase } from '../core/format.js';
 import { FLOWS, SERVICE_NAMES, statusLabel, isActive, canCancel } from '../models/bookings.js';
 import { pageHead, emptyState, summaryRows } from './components.js';
 
-const SERVICE_ICON = { ride: 'ride', padala: 'box', pabili: 'bag', order: 'store' };
+export const SERVICE_ICON = { ride: 'ride', padala: 'box', pabili: 'bag', order: 'store' };
 
 export const statusPill = (b) => html`<span class="pill pill-${b.status === 'completed' ? 'ok' : ['cancelled', 'no_rider_found'].includes(b.status) ? 'bad' : 'live'}" data-testid="status-pill">${statusLabel(b)}</span>`;
 
@@ -21,7 +21,7 @@ export function historyView(bookings, filter) {
   const list = bookings.filter((b) => filter === 'all' || (filter === 'active' ? isActive(b) : b.service === filter));
   return html`${pageHead('My Activity', { sub: 'Bookings and orders', back: '#/' })}
   <div class="tabs scroll-x" role="tablist" aria-label="Filter activity">${tabs.map(([k, l]) => html`
-    <a role="tab" class="tab ${filter === k ? 'active' : ''}" aria-selected="${filter === k}" href="#/history?f=${k}">${l}</a>`)}</div>
+    <a role="tab" class="tab ${filter === k ? 'active' : ''}" aria-selected="${String(filter === k)}" href="#/history?f=${k}">${l}</a>`)}</div>
   ${list.length
     ? html`<ul class="act-list" data-testid="history-list">${list.map(bookingRow)}</ul>`
     : emptyState({ iconName: 'history', title: 'Nothing here yet', body: filter === 'active' ? 'You have no active bookings right now.' : 'Your bookings and orders will appear here.', action: html`<a class="btn btn-primary" href="#/">Book a service</a>` })}`;
@@ -39,23 +39,46 @@ function timeline(b) {
   })}</ol>`;
 }
 
-export function bookingDetailView(b) {
+function trackNote(b, waiting) {
+  if (b.status === 'completed') return 'Thanks for using HatidKo!';
+  if (!waiting) return '';
+  if (waiting.kind === 'vendor') return waiting.real ? 'The store is online and has your order. Updates appear here live.' : 'Simulated store: it confirms and prepares automatically.';
+  if (waiting.kind === 'dispatch') return waiting.real ? 'Sent to online riders near you. Waiting for one to accept.' : 'Simulated dispatch: a demo rider accepts shortly.';
+  return waiting.real ? `${waiting.name} is handling your booking. Updates appear here live.` : 'Simulated rider. Status updates every few seconds.';
+}
+
+function driverCardView(b) {
+  const d = b.driver;
+  return html`<section class="card rider-card" data-testid="rider-card">
+    <div class="rider-top"><span class="avatar">${d.name[0]}</span><div><strong data-testid="rider-name">${d.name}</strong><small>${d.model} · ${d.color} · ${d.plate}</small><small>LGU No. ${d.lgu}${d.bot ? ' · Simulated rider' : ' · HatidKo driver'}</small></div>
+    <div class="rider-actions"><button class="icon-btn" type="button" data-action="call" aria-label="Call rider">${icon('phone')}</button><button class="icon-btn" type="button" data-action="chat" aria-label="Message rider">${icon('chat')}</button></div></div>
+  </section>`;
+}
+
+export function bookingDetailView(b, { canSkip = false, waiting = null } = {}) {
   if (!b) return emptyState({ iconName: 'alert', title: 'Booking not found', body: 'This booking may have been cleared when the demo was reset.', action: html`<a class="btn btn-primary" href="#/history">Go to My Activity</a>` });
   const live = isActive(b);
-  const showRider = ['accepted', 'arrived', 'in_progress', 'purchasing'].includes(b.status) && b.service !== 'order';
+  const showRider = b.driver && live && !['pending', 'dispatching'].includes(b.status);
   const rows = [];
   if (b.service === 'order') {
+    rows.push(['Store', b.vendorNames.join(', ')]);
     b.lines.forEach((l) => rows.push([`${l.name} × ${l.qty}`, peso(l.total)]));
-    rows.push(['Delivery fees', peso(b.delivery)], ['Service fee', peso(b.service_fee)]);
+    rows.push(['Delivery fee', peso(b.delivery)]);
+    if (b.service_fee) rows.push(['Service fee', peso(b.service_fee)]);
+    rows.push(['Deliver to', b.dropoff]);
+    if (b.prepMinutes) rows.push(['Preparation time', `${b.prepMinutes} min`]);
   } else {
     rows.push(['From', b.pickup], ['To', b.dropoff]);
     if (b.vehicle) rows.push(['Vehicle', titleCase(b.vehicle)]);
     if (b.items) rows.push(['Items', b.items.join(', ')]);
+    if (b.receipt) rows.push(['Receipt total (from rider)', peso(b.receipt)]);
     if (b.parcel) rows.push(['Parcel', `${b.parcel.description} · ${titleCase(b.parcel.size)} · ${b.parcel.weight} kg`]);
     if (b.recipient) rows.push(['Recipient', b.recipient.name]);
+    if (b.proof) rows.push(['Proof of delivery', b.proof]);
     rows.push(['Distance', `${b.km} km`]);
   }
   rows.push(['Payment', titleCase(b.payment)]);
+  const storeRejected = b.status === 'cancelled' && b.cancelledBy === 'store';
   return html`${pageHead(`${SERVICE_NAMES[b.service]} ${b.service === 'order' ? 'order' : 'booking'}`, { sub: b.id, back: '#/history' })}
   <div class="stack" data-testid="booking-detail">
     <section class="track-hero ${live ? 'is-live' : ''} st-${b.status}">
@@ -63,21 +86,20 @@ export function bookingDetailView(b) {
         <svg viewBox="0 0 320 120" preserveAspectRatio="none"><path d="M20 95 C 90 20, 160 120, 300 30" class="route-path"/><circle cx="20" cy="95" r="7" class="pa"/><circle cx="300" cy="30" r="7" class="pb"/></svg>
         <span class="mover" style="--p:${Math.max(0, FLOWS[b.service].indexOf(b.status)) / (FLOWS[b.service].length - 1)}">${icon(SERVICE_ICON[b.service])}</span>
       </div>
-      <div class="track-status" aria-live="polite">${statusPill(b)}<p>${live ? (b.service === 'order' ? 'Simulated tracking: status updates every few seconds.' : 'Simulated live tracking. Updates every few seconds.') : b.status === 'completed' ? 'Thanks for using HatidKo!' : ''}</p></div>
+      <div class="track-status" aria-live="polite">${statusPill(b)}<p data-testid="track-note">${trackNote(b, waiting)}</p></div>
     </section>
-    ${b.status === 'no_rider_found' ? html`<div class="alert alert-error" role="alert"><div><strong>No rider found</strong><br>No rider accepted within 90 seconds. Please try booking again.</div></div>` : ''}
-    ${showRider ? html`<section class="card rider-card" data-testid="rider-card">
-      <div class="rider-top"><span class="avatar">${b.rider.name[0]}</span><div><strong>${b.rider.name}</strong><small>${b.rider.model} · ${b.rider.color} · ${b.rider.plate}</small><small>LGU No. ${b.rider.lgu}</small></div>
-      <div class="rider-actions"><button class="icon-btn" type="button" data-action="call" aria-label="Call rider">${icon('phone')}</button><button class="icon-btn" type="button" data-action="chat" aria-label="Message rider">${icon('chat')}</button></div></div>
-    </section>` : ''}
+    ${b.status === 'no_rider_found' ? html`<div class="alert alert-error" role="alert"><div><strong>No rider found</strong><br>No rider accepted within the time limit. Please try booking again.</div></div>` : ''}
+    ${storeRejected ? html`<div class="alert alert-error" role="alert" data-testid="store-rejected"><div><strong>The store could not take your order</strong><br>Reason: ${b.cancelReason || 'Not given'}. You were not charged.</div></div>` : ''}
+    ${showRider ? driverCardView(b) : ''}
     <section class="card"><h2 class="card-title">Status</h2>${timeline(b)}</section>
     <section class="card"><h2 class="card-title">Details</h2>${summaryRows(rows, 'Total', b.total)}</section>
-    ${b.status === 'completed' && b.service !== 'order' ? html`<section class="card" data-testid="rate-card"><h2 class="card-title">${b.rating ? 'Your rating' : 'Rate your rider'}</h2>
-      <div class="stars" role="radiogroup" aria-label="Rate rider">${[1, 2, 3, 4, 5].map((n) => html`<button type="button" role="radio" aria-checked="${b.rating === n}" class="star ${b.rating >= n ? 'on' : ''}" data-action="rate" data-stars="${n}" aria-label="${n} star${n > 1 ? 's' : ''}">★</button>`)}</div></section>` : ''}
+    ${b.status === 'completed' && b.driver ? html`<section class="card" data-testid="rate-card"><h2 class="card-title">${b.rating ? 'Your rating' : `Rate ${b.driver.name}`}</h2>
+      <div class="stars" role="radiogroup" aria-label="Rate rider">${[1, 2, 3, 4, 5].map((n) => html`<button type="button" role="radio" aria-checked="${String(b.rating === n)}" class="star ${b.rating >= n ? 'on' : ''}" data-action="rate" data-stars="${n}" aria-label="${n} star${n > 1 ? 's' : ''}">★</button>`)}</div></section>` : ''}
     <div class="actions-row">
-      ${live ? html`<button class="btn btn-soft" type="button" data-action="advance" data-testid="advance">${icon('flask')} Next status (demo)</button>` : ''}
+      ${canSkip ? html`<button class="btn btn-soft" type="button" data-action="advance" data-testid="advance">${icon('flask')} Skip ahead (simulator)</button>` : ''}
       ${b.status === 'no_rider_found' ? html`<button class="btn btn-primary" type="button" data-action="retry" data-testid="retry">Retry booking</button>` : ''}
       ${canCancel(b) ? html`<button class="btn btn-danger-ghost" type="button" data-action="cancel" data-testid="cancel-booking">Cancel</button>` : ''}
+      ${storeRejected ? html`<a class="btn btn-primary" href="#/market/store/${b.storeId}">Back to the store</a>` : ''}
     </div>
   </div>`;
 }

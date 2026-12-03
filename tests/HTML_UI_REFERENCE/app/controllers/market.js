@@ -10,7 +10,7 @@ import {
 } from '../models/catalog.js';
 import { addToCart, qtyOf, setQty, removeLine, clearCart, cartSummary, MAX_QTY } from '../models/cart.js';
 import { createBooking } from '../models/bookings.js';
-import { isMobile } from '../models/session.js';
+import { isMobile, maskPhone } from '../models/session.js';
 import { marketView, filtersView, resultsView, productView, storeView, cartView, checkoutView } from '../views/market.js';
 import { toast, confirmDialog, readForm, showErrors, setLoading, wait, requireAuth, wireImageFallbacks } from './ui.js';
 
@@ -371,7 +371,7 @@ export function mountCart(root) {
 
 /* ---------- checkout (mock) ---------- */
 export function mountCheckout(root) {
-  if (!cartSummary().count) { go('/cart', null, { replace: true }); return; }
+  if (!cartSummary().count || cartSummary().blocked.length) { go('/cart', null, { replace: true }); return; }
   if (!requireAuth('#/checkout')) return;
   root.innerHTML = checkoutView(cartSummary(), state.session);
   const form = $('#checkout-form', root);
@@ -396,14 +396,21 @@ export function mountCheckout(root) {
       return;
     }
     const sum = cartSummary();
-    const booking = createBooking('order', {
-      vendorNames: sum.groups.map((g) => g.store.name),
-      lines: sum.groups.flatMap((g) => g.lines.map((l) => ({ name: l.product.name, qty: l.qty, total: l.total }))),
-      pickup: sum.groups.map((g) => g.store.name).join(', '), dropoff: d.address,
-      delivery: sum.delivery, service_fee: sum.service, total: sum.total, payment: d.payment, notes: d.notes,
-    });
+    if (sum.blocked.length) {
+      setLoading(btn, false);
+      alert.innerHTML = '<div class="alert alert-error" role="alert"><strong>Your cart changed.</strong> A store closed or an item sold out while you were checking out. Review your cart.</div>';
+      return;
+    }
+    // One order per store: each vendor accepts and prepares its own order (legacy: one merchant per order).
+    const orders = sum.groups.map((g, i) => createBooking('order', {
+      storeId: g.store.id, vendorNames: [g.store.name],
+      lines: g.lines.map((l) => ({ id: l.product.id, name: l.product.name, qty: l.qty, price: l.product.price, total: l.total })),
+      subtotal: g.subtotal, pickup: `${g.store.name}, ${g.store.area}`, dropoff: d.address, phone: maskPhone(d.phone),
+      delivery: g.store.deliveryFee, service_fee: i === 0 ? sum.service : 0,
+      total: g.subtotal + g.store.deliveryFee + (i === 0 ? sum.service : 0), payment: d.payment, notes: d.notes,
+    }));
     clearCart();
-    toast('Order placed! The store is confirming it.', 'success');
-    go(`/booking/${booking.id}`);
+    toast(orders.length > 1 ? `${orders.length} orders placed, one per store. Track each in My Activity.` : 'Order placed! The store is confirming it.', 'success');
+    go(orders.length > 1 ? '/history' : `/booking/${orders[0].id}`, orders.length > 1 ? { f: 'active' } : null);
   });
 }

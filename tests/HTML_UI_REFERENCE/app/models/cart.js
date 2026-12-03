@@ -40,12 +40,14 @@ export function cartSummary() {
     const store = getStore(p.vendorId);
     if (!groups.has(store.id)) groups.set(store.id, { store, lines: [], subtotal: 0 });
     const g = groups.get(store.id);
-    g.lines.push({ product: p, qty: l.qty, total: p.price * l.qty });
+    g.lines.push({ product: p, qty: l.qty, total: p.price * l.qty, blocked: !p.available || !store.isOpen });
     g.subtotal += p.price * l.qty;
   });
   const list = [...groups.values()];
   const subtotal = list.reduce((n, g) => n + g.subtotal, 0);
   const delivery = list.reduce((n, g) => n + g.store.deliveryFee, 0);
   const service = list.length ? 15 : 0;
-  return { groups: list, subtotal, delivery, service, total: subtotal + delivery + service, count: cartCount() };
+  // Vendors can mark items sold out or close their store while items sit in a cart.
+  const blocked = list.flatMap((g) => g.lines.filter((l) => l.blocked).map((l) => ({ name: l.product.name, reason: g.store.isOpen ? 'sold out' : 'store closed' })));
+  return { groups: list, subtotal, delivery, service, total: subtotal + delivery + service, count: cartCount(), blocked };
 }

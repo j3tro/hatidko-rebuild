@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 EVIDENCE = ROOT / "qa" / "evidence"
 MOBILE = dict(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=1)
 DESKTOP = dict(viewport={"width": 1280, "height": 860})
+WIDE = dict(viewport={"width": 1700, "height": 1000})
 TESTS = []
 
 
@@ -688,10 +689,14 @@ def t49(pg):
     pg.get_by_test_id("place-order").click(); hash_is(pg, "#/booking/")
     det = pg.get_by_test_id("booking-detail").inner_text()
     check(f"{item} × 1" in det, f"line item '{item} × 1' missing")
-    for _ in range(3):
-        pg.get_by_test_id("advance").click()
-    check("Delivered" in text(pg, "[data-testid=status-pill]"), "not delivered")
-    return f"Order shows '{item} × 1'; progressed to Delivered"
+    seen = []
+    for _ in range(8):
+        if pg.get_by_test_id("advance").count() == 0:
+            break
+        pg.get_by_test_id("advance").click(); pg.wait_for_timeout(120)
+        seen.append(text(pg, "[data-testid=status-pill]"))
+    check("Delivered" in text(pg, "[data-testid=status-pill]"), f"not delivered: {seen}")
+    return f"Order shows '{item} × 1'; simulator steps: {' → '.join(dict.fromkeys(seen))}"
 
 
 @case("TC-050", "F-24", "Live suggestions match by tag and category, not only by name", device="desktop")
@@ -702,6 +707,452 @@ def t50(pg):
     names = pg.locator("[data-testid=suggestion] .opt-name").all_inner_texts()
     check(names and all("pet supplies" not in n.lower() for n in names), f"expected tag-only matches, got {names}")
     return f"Tag/category queries return product suggestions (e.g. {names[0]})"
+
+
+# ---------------- driver & vendor apps (multi-page: pages in one browser context share bookings) ----------------
+CTX = {"base": "http://127.0.0.1:8080/index.html", "errors": None}
+
+
+def open_app(pg, path="#/", query=""):
+    """Open another HatidKo tab in the same browser context (joins the same live demo)."""
+    np = pg.context.new_page()
+    errs = CTX["errors"]
+    np.on("pageerror", lambda e: errs.append(str(e)))
+    np.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+    np.goto(CTX["base"] + query + path)
+    np.wait_for_selector(".view", timeout=8000)
+    np.wait_for_timeout(300)
+    return np
+
+
+def driver_tab(pg, driver="D001", online=True):
+    return open_app(pg, "#/driver", f"?demo=driver&driver={driver}" + ("&online=1" if online else ""))
+
+
+def vendor_tab(pg, store="S001", path="#/vendor"):
+    return open_app(pg, path, f"?demo=vendor&store={store}")
+
+
+def book_ride(pg, vehicle=None, pickup="SM North EDSA, Quezon City", dropoff="Ayala Triangle, Makati City"):
+    fill_ride(pg, pickup, dropoff)
+    if vehicle:
+        pg.locator("label.vehicle", has=pg.locator(f"input[value={vehicle}]")).click()
+    pg.get_by_test_id("ride-continue").click(); hash_is(pg, "#/ride?step=review")
+    pg.get_by_test_id("ride-confirm").click(); hash_is(pg, "#/booking/")
+    pg.wait_for_timeout(300)
+    return pg.evaluate("location.hash.split('/')[2]")
+
+
+def place_order(pg, products=("P0001",)):
+    for pid in products:
+        nav(pg, f"#/market/product/{pid}"); pg.get_by_test_id("add-to-cart").click()
+    nav(pg, "#/checkout")
+    pg.fill("#address", "12 Mabini St., Malate, Manila"); pg.fill("#phone", "09175556666")
+    pg.get_by_test_id("place-order").click()
+    pg.wait_for_function("() => !location.hash.startsWith('#/checkout')", timeout=5000)
+    pg.wait_for_timeout(300)
+
+
+def pill(pg):
+    return text(pg, "[data-testid=status-pill]")
+
+
+def wait_pill(pg, needle, timeout=12000):
+    pg.wait_for_function("n => (document.querySelector('[data-testid=status-pill]')?.textContent || '').includes(n)", arg=needle, timeout=timeout)
+
+
+def wait_text(pg, selector, needle, timeout=5000):
+    """Live UIs update over BroadcastChannel: wait until `needle` shows inside `selector`."""
+    try:
+        pg.wait_for_function("([s, n]) => [...document.querySelectorAll(s)].some((e) => e.textContent.includes(n))", arg=[selector, needle], timeout=timeout)
+        return True
+    except Exception:
+        return False
+
+
+def sim_message(pg, payload):
+    """QA hook: change shared simulator settings the same way simulator.html does."""
+    pg.evaluate("p => new BroadcastChannel('hatidko-demo-sync').postMessage({ type: 'sim', from: 'qa', payload: p })", payload)
+    pg.wait_for_timeout(200)
+
+
+@case("TC-051", "F-33", "Driver sign-in: validation, wrong password, guard returns to the page, demo driver lands on Jobs")
+def t51(pg):
+    nav(pg, "#/driver/earnings"); hash_is(pg, "#/driver/signin")
+    check(pg.locator(".bottom-nav").is_hidden(), "driver nav visible before sign-in")
+    pg.get_by_test_id("partner-signin-submit").click()
+    check(len([e for e in pg.locator(".err:visible").all_inner_texts() if e.strip()]) >= 2, "missing validation")
+    pg.fill("#contact", "driver@hatidko.test"); pg.fill("#password", "wrongpass1"); pg.get_by_test_id("partner-signin-submit").click()
+    pg.wait_for_selector(".form-alert .alert-error"); check("Invalid email or password" in text(pg, ".form-alert"), "wrong-password message")
+    pg.get_by_test_id("use-demo-D001").click(); pg.get_by_test_id("partner-signin-submit").click(); hash_is(pg, "#/driver/earnings")
+    labels = [x.strip() for x in pg.locator(".bottom-nav .nav-label").all_inner_texts()]
+    check(labels == ["Jobs", "Earnings", "Active job", "Trips", "Account"], f"labels {labels}")
+    check("DRIVER" in text(pg, ".role-badge").upper() and "Offline" in text(pg, "[data-testid=driver-status]"), "badge/status")
+    nav(pg, "#/driver"); check("offline" in pg.get_by_test_id("online-card").inner_text().lower(), "should start offline")
+    return f"Guarded page → sign-in → back to Earnings; nav {labels}; starts Offline"
+
+
+@case("TC-052", "F-34", "Go online/offline switch and service preferences are accessible and update the status chip")
+def t52(pg):
+    d = driver_tab(pg, online=False)
+    sw = d.get_by_test_id("toggle-online")
+    check(sw.get_attribute("role") == "switch" and sw.get_attribute("aria-checked") == "false", "switch semantics")
+    sw.click(); d.wait_for_timeout(200)
+    check(d.get_by_test_id("toggle-online").get_attribute("aria-checked") == "true", "not online")
+    check("Online" in text(d, "[data-testid=driver-status]"), "chip not online")
+    check(d.get_by_test_id("empty-state").is_visible() and "Waiting for requests" in d.get_by_test_id("empty-state").inner_text(), "waiting state")
+    d.get_by_test_id("pref-ride").click(); d.wait_for_timeout(100)
+    check(d.get_by_test_id("pref-ride").get_attribute("aria-pressed") == "false", "pref not toggled")
+    d.get_by_test_id("toggle-online").click(); d.wait_for_timeout(100)
+    check("Offline" in text(d, "[data-testid=driver-status]"), "chip not offline")
+    return "role=switch aria-checked toggles; chip Online/Offline; waiting empty state; Ride preference aria-pressed=false"
+
+
+@case("TC-053", "F-35", "Customer ride reaches the online driver; bots wait; driver accepts and the customer sees the real driver")
+def t53(pg):
+    d = driver_tab(pg)
+    sign_in(pg); bid = book_ride(pg)
+    check("online riders" in text(pg, "[data-testid=track-note]"), "customer not told a real rider is online")
+    d.wait_for_selector(f"[data-testid=job-card][data-id='{bid}']", timeout=5000)
+    earn = d.locator(f"[data-testid=job-card][data-id='{bid}'] [data-testid=job-earning]").inner_text()
+    pg.wait_for_timeout(6500)  # longer than the bot delay: a real online driver must keep the job
+    check("Finding you a rider" in pill(pg), f"bot took the job: {pill(pg)}")
+    d.locator(f"[data-testid=job-card][data-id='{bid}'] [data-testid=accept-job]").click(); hash_is(d, "#/driver/active")
+    wait_pill(pg, "Rider is on the way")
+    name = text(pg, "[data-testid=rider-name]")
+    check(name == "Pedro S." and "HatidKo driver" in pg.get_by_test_id("rider-card").inner_text(), f"rider {name}")
+    return f"Job {bid} reached driver (earning {earn}); no bot takeover after 6.5 s; customer sees Pedro S. (HatidKo driver)"
+
+
+@case("TC-054", "F-35", "Driver ride lifecycle updates the customer live; earnings, trips and rating update")
+def t54(pg):
+    d = driver_tab(pg)
+    before = text(d, "[data-testid=today-earnings]")
+    sign_in(pg); bid = book_ride(pg)
+    d.locator(f"[data-testid=job-card][data-id='{bid}'] [data-testid=accept-job]").click(); hash_is(d, "#/driver/active")
+    steps = []
+    for expect in ("Rider has arrived", "On the trip", "Trip completed"):
+        label = text(d, "[data-testid=driver-step]"); d.get_by_test_id("driver-step").click()
+        wait_pill(pg, expect); steps.append(f"{label.strip()} → {expect}")
+    check(d.get_by_test_id("job-done").is_visible(), "completion card missing")
+    pg.locator("[data-action=rate][data-stars='4']").click(); pg.wait_for_timeout(300)
+    check(pg.locator(".star.on").count() == 4, "customer rating not saved")
+    d.evaluate("location.hash = '#/driver'"); d.wait_for_timeout(300)
+    after = text(d, "[data-testid=today-earnings]")
+    check(after != before, f"earnings unchanged {before}")
+    d.evaluate("location.hash = '#/driver/trips'"); d.wait_for_timeout(300)
+    row = d.locator("[data-testid=trip-list] li", has_text=bid)
+    check(row.count() == 1 and "★★★★" in row.inner_text(), "trip/rating missing")
+    return f"{'; '.join(steps)}; today {before} → {after}; trip listed with 4★"
+
+
+@case("TC-055", "F-36", "Requests match vehicle type and service preferences")
+def t55(pg):
+    pedro = driver_tab(pg, "D001"); liza = driver_tab(pg, "D002")
+    sign_in(pg); bid = book_ride(pg, vehicle="car")
+    liza.wait_for_selector(f"[data-testid=job-card][data-id='{bid}']", timeout=5000)
+    check(pedro.locator(f"[data-testid=job-card][data-id='{bid}']").count() == 0, "motorcycle driver got a car ride")
+    liza.get_by_test_id("pref-ride").click(); liza.wait_for_timeout(200)
+    check(liza.locator(f"[data-testid=job-card][data-id='{bid}']").count() == 0, "pref did not hide")
+    check("hidden by your service preferences" in text(liza, "[data-testid=hidden-by-prefs]"), "hint missing")
+    return f"Car ride {bid} shown to Liza (car) only; turning Ride off hides it with a hint"
+
+
+@case("TC-056", "F-36", "Declined request disappears for that driver; a simulated rider then takes it")
+def t56(pg):
+    d = driver_tab(pg)
+    sign_in(pg); bid = book_ride(pg)
+    d.locator(f"[data-testid=job-card][data-id='{bid}'] [data-testid=decline-job]").click(); d.wait_for_timeout(200)
+    check(d.locator(f"[data-testid=job-card][data-id='{bid}']").count() == 0, "still listed")
+    wait_pill(pg, "Rider is on the way", timeout=12000)
+    check("Simulated rider" in pg.get_by_test_id("rider-card").inner_text(), "expected bot rider")
+    return f"{bid} declined by Pedro → bot rider accepted within the bot delay"
+
+
+@case("TC-057", "F-37", "Pabili with a real driver: start buying, receipt dialog validation, receipt shown to customer")
+def t57(pg):
+    d = driver_tab(pg)
+    sign_in(pg); nav(pg, "#/pabili")
+    pg.fill("#item-0", "Eggs 1 tray"); pg.fill("#store", "Puregold Cubao"); pg.fill("#pickup", "Cubao, Quezon City"); pg.fill("#dropoff", "UP Diliman, Quezon City"); pg.fill("#budget", "450")
+    pg.get_by_test_id("pabili-continue").click(); pg.get_by_test_id("pabili-confirm").click(); hash_is(pg, "#/booking/")
+    d.get_by_test_id("accept-job").first.click(); hash_is(d, "#/driver/active")
+    d.get_by_test_id("driver-step").click(); wait_pill(pg, "buying your items")
+    d.get_by_test_id("driver-step").click()
+    d.fill("#dlg-receipt", "500"); d.get_by_test_id("dialog-confirm").click()
+    body = d.locator("#dialog").inner_text()
+    check("over the customer budget" in body and "receipt photo" in body, f"validation missing: {body[:160]}")
+    d.fill("#dlg-receipt", "432.50"); d.check("#dlg-photo"); d.get_by_test_id("dialog-confirm").click()
+    wait_pill(pg, "On the way to you")
+    check("₱432.50" in pg.get_by_test_id("booking-detail").inner_text(), "receipt not shown")
+    check("₱" in text(d, "[data-testid=collect]"), "cash to collect missing")
+    d.get_by_test_id("driver-step").click(); wait_pill(pg, "Delivered")
+    return "Receipt over ₱450 budget and missing photo rejected; ₱432.50 saved → customer sees it; delivered"
+
+
+@case("TC-058", "F-37", "Padala proof of delivery is required and shown to the customer")
+def t58(pg):
+    d = driver_tab(pg)
+    sign_in(pg); nav(pg, "#/padala")
+    pg.fill("#pickup", "Kapitolyo, Pasig City"); pg.fill("#dropoff", "BGC, Taguig City")
+    pg.fill("#senderPhone", "09171112222"); pg.fill("#recipientName", "Liza M."); pg.fill("#recipientPhone", "09283334444")
+    pg.fill("#description", "Documents"); pg.fill("#weight", "1")
+    pg.get_by_test_id("padala-continue").click(); pg.get_by_test_id("padala-confirm").click(); hash_is(pg, "#/booking/")
+    d.get_by_test_id("accept-job").first.click(); hash_is(d, "#/driver/active")
+    d.get_by_test_id("driver-step").click(); d.wait_for_timeout(150); d.get_by_test_id("driver-step").click(); wait_pill(pg, "Parcel on the way")
+    d.get_by_test_id("driver-step").click(); d.fill("#dlg-receiver", ""); d.get_by_test_id("dialog-confirm").click()
+    check("Proof photo is required" in d.locator("#dialog").inner_text(), "proof validation")
+    d.fill("#dlg-receiver", "Liza M."); d.check("#dlg-photo"); d.get_by_test_id("dialog-confirm").click()
+    wait_pill(pg, "Parcel delivered")
+    check("Received by Liza M." in pg.get_by_test_id("booking-detail").inner_text(), "proof not shown")
+    return "Arrived → picked up → proof dialog (validation) → customer sees 'Received by Liza M.'"
+
+
+@case("TC-059", "F-38", "Customer cancels after the driver accepted: the driver is told and the job ends")
+def t59(pg):
+    d = driver_tab(pg)
+    sign_in(pg); bid = book_ride(pg)
+    d.locator(f"[data-testid=job-card][data-id='{bid}'] [data-testid=accept-job]").click(); hash_is(d, "#/driver/active")
+    wait_pill(pg, "Rider is on the way")
+    pg.get_by_test_id("cancel-booking").click(); pg.get_by_test_id("dialog-confirm").click(); wait_pill(pg, "Cancelled")
+    d.wait_for_selector("[data-testid=job-done]", timeout=4000)
+    msg = d.get_by_test_id("job-done").inner_text()
+    check("customer cancelled" in msg.lower(), msg)
+    return f"Cancel after accept → driver sees: '{msg.splitlines()[-1]}'"
+
+
+@case("TC-060", "F-38", "Driver releases a job: it returns to dispatch and the customer sees the search again")
+def t60(pg):
+    d = driver_tab(pg)
+    sign_in(pg); bid = book_ride(pg)
+    d.locator(f"[data-testid=job-card][data-id='{bid}'] [data-testid=accept-job]").click(); hash_is(d, "#/driver/active")
+    wait_pill(pg, "Rider is on the way")
+    d.get_by_test_id("release-job").click(); d.get_by_test_id("dialog-confirm").click(); hash_is(d, "#/driver")
+    wait_pill(pg, "Finding you a rider")
+    check(pg.get_by_test_id("rider-card").count() == 0, "rider card still shown")
+    d.wait_for_selector(f"[data-testid=job-card][data-id='{bid}']", timeout=4000)
+    return f"{bid} released → customer back to 'Finding you a rider'; request listed again"
+
+
+@case("TC-061", "F-39", "Driver earnings: seeded history, 7-day chart, withdrawal validation and pending request")
+def t61(pg):
+    d = driver_tab(pg, online=False); d.evaluate("location.hash = '#/driver/earnings'"); d.wait_for_timeout(300)
+    bal = text(d, "[data-testid=driver-balance]")
+    check(d.locator(".bar").count() == 7 and d.locator("[data-testid=earn-list] li").count() >= 3, "chart/list")
+    d.get_by_test_id("withdraw").click(); d.fill("#dlg-amount", "50"); d.get_by_test_id("dialog-confirm").click()
+    check("Minimum withdrawal" in d.locator("#dialog").inner_text(), "min rule")
+    d.fill("#dlg-amount", "99999"); d.get_by_test_id("dialog-confirm").click()
+    check("more than your balance" in d.locator("#dialog").inner_text(), "max rule")
+    d.fill("#dlg-amount", "100"); d.get_by_test_id("dialog-confirm").click(); d.wait_for_timeout(300)
+    after = text(d, "[data-testid=driver-balance]")
+    check(after != bal and "Pending review" in d.locator(".view").inner_text(), "withdrawal not recorded")
+    return f"Balance {bal} → {after}; 7 bars; < ₱100 and over-balance rejected; WD request pending"
+
+
+@case("TC-062", "F-40", "Vendor sign-in with store choice; guard; dashboard shows the chosen store")
+def t62(pg):
+    nav(pg, "#/vendor/menu"); hash_is(pg, "#/vendor/signin")
+    pg.get_by_test_id("use-demo-vendor").click(); pg.select_option("[data-testid=vendor-store]", "S005")
+    pg.get_by_test_id("partner-signin-submit").click(); hash_is(pg, "#/vendor/menu")
+    check(pg.get_by_test_id("menu-row").count() == 10, "menu rows")
+    nav(pg, "#/vendor")
+    names = pg.evaluate("window.__hatidko.storeNames()")
+    check(names[4] in text(pg, "[data-testid=vendor-home] h1"), "wrong store")
+    labels = [x.strip() for x in pg.locator(".bottom-nav .nav-label").all_inner_texts()]
+    check(labels == ["Dashboard", "Menu", "Orders", "Sales", "Store"], f"labels {labels}")
+    return f"Guard → sign-in (S005) → back to Menu (10 products); dashboard '{names[4]}'; nav {labels}"
+
+
+@case("TC-063", "F-41", "Order flow: vendor accepts with prep time, prepares, marks ready; rider delivers; sales update")
+def t63(pg):
+    v = vendor_tab(pg, "S001")
+    sales0 = text(v, "[data-testid=sales-today]")
+    sign_in(pg); place_order(pg, ("P0001",))
+    v.wait_for_selector("[data-testid=vendor-order]", timeout=4000)
+    check("1" in text(v, "[data-testid=new-count]"), "new count")
+    check("store is online" in text(pg, "[data-testid=track-note]"), "customer not told store is online")
+    v.get_by_test_id("accept-order").click(); v.select_option("#dlg-minutes", "20"); v.get_by_test_id("dialog-confirm").click()
+    wait_pill(pg, "Store accepted"); check("20 min" in pg.get_by_test_id("booking-detail").inner_text(), "prep time")
+    v.get_by_test_id("start-preparing").click(); wait_pill(pg, "Store is preparing")
+    v.get_by_test_id("mark-ready").click(); wait_pill(pg, "Ready for pickup")
+    # no driver tab online → simulated rider picks up and delivers
+    wait_pill(pg, "Delivered", timeout=30000)
+    v.evaluate("location.hash = '#/vendor'"); v.wait_for_timeout(400)
+    sales1 = text(v, "[data-testid=sales-today]")
+    check(sales1 != sales0, f"sales unchanged {sales0}")
+    return f"Accept (20 min) → preparing → ready → bot rider → Delivered; sales today {sales0} → {sales1}"
+
+
+@case("TC-064", "F-41", "Vendor rejects with a reason: the customer sees it and cannot cancel")
+def t64(pg):
+    v = vendor_tab(pg, "S001")
+    sign_in(pg); place_order(pg, ("P0002",))
+    v.wait_for_selector("[data-testid=reject-order]", timeout=4000)
+    v.get_by_test_id("reject-order").click(); v.select_option("#dlg-reason", "Item out of stock"); v.get_by_test_id("dialog-confirm").click()
+    wait_pill(pg, "Cancelled")
+    msg = text(pg, "[data-testid=store-rejected]")
+    check("Item out of stock" in msg and pg.get_by_test_id("cancel-booking").count() == 0, msg)
+    return f"Customer alert: '{msg.splitlines()[0]}' with reason 'Item out of stock'"
+
+
+@case("TC-065", "F-42", "Vendor marks a product sold out: customer product page and cart update live; checkout blocked")
+def t65(pg):
+    v = vendor_tab(pg, "S001", "#/vendor/menu")
+    nav(pg, "#/market/product/P0001"); pg.get_by_test_id("add-to-cart").click()
+    v.locator("[data-testid=menu-row][data-id=P0001] label.switch").click(); pg.wait_for_timeout(500)
+    check(not v.locator("[data-testid=menu-row][data-id=P0001] [data-testid=avail-toggle]").is_checked(), "toggle not off")
+    check("sold out" in pg.get_by_test_id("product-detail").inner_text().lower() and pg.get_by_test_id("add-to-cart").count() == 0, "product page not updated")
+    nav(pg, "#/cart")
+    check(pg.get_by_test_id("line-blocked").is_visible() and pg.get_by_test_id("checkout-btn").is_disabled(), "cart not blocked")
+    v.locator("[data-testid=menu-row][data-id=P0001] label.switch").click(); pg.wait_for_timeout(500)
+    check(pg.get_by_test_id("line-blocked").count() == 0, "still blocked after restock")
+    return "Sold out → product page 'sold out', no add button; cart line flagged, checkout disabled; restock clears it"
+
+
+@case("TC-066", "F-42", "Vendor price edit validates input and updates the customer price live")
+def t66(pg):
+    v = vendor_tab(pg, "S001", "#/vendor/menu")
+    nav(pg, "#/market/product/P0003")
+    v.locator("[data-testid=menu-row][data-id=P0003] [data-testid=edit-price]").click()
+    v.wait_for_selector("#dlg-price"); v.fill("#dlg-price", "0"); v.get_by_test_id("dialog-confirm").click(); v.wait_for_timeout(150)
+    check("at least ₱1.00" in v.locator("#dialog").inner_text(), "min price")
+    v.fill("#dlg-price", "12.345"); v.get_by_test_id("dialog-confirm").click(); v.wait_for_timeout(150)
+    check("2 decimal" in v.locator("#dialog").inner_text(), "decimals")
+    v.fill("#dlg-price", "199.50"); v.get_by_test_id("dialog-confirm").click(); pg.wait_for_timeout(500)
+    price = text(pg, ".detail-price")
+    check(price == "₱199.50", price)
+    return f"₱0 and 3 decimals rejected; saved ₱199.50 → customer product page shows {price}"
+
+
+@case("TC-067", "F-42", "Vendor closes the store (with confirmation): customers cannot add; reopening restores")
+def t67(pg):
+    v = vendor_tab(pg, "S001")
+    nav(pg, "#/market/store/S001")
+    v.get_by_test_id("toggle-open").click(); v.get_by_test_id("dialog-confirm").click(); pg.wait_for_timeout(500)
+    check("Closed" in pg.locator(".store-info").inner_text() and "Closed" in text(v, "[data-testid=store-status]"), "not closed")
+    nav(pg, "#/market/product/P0001")
+    check(pg.get_by_test_id("add-to-cart").count() == 0, "add still possible")
+    v.get_by_test_id("toggle-open").click(); pg.wait_for_timeout(500)
+    check(pg.get_by_test_id("add-to-cart").count() == 1, "reopen not reflected")
+    return "Close (confirm) → storefront 'Closed', add button gone; reopen → add button back (live)"
+
+
+@case("TC-068", "F-43", "Multi-store cart splits into one order per store; each vendor sees only its own")
+def t68(pg):
+    v1 = vendor_tab(pg, "S001", "#/vendor/orders"); v2 = vendor_tab(pg, "S031", "#/vendor/orders")
+    sign_in(pg); nav(pg, "#/cart")
+    place_order(pg, ("P0001", "P0301"))
+    hash_is(pg, "#/history")
+    check(pg.get_by_test_id("history-row").count() >= 2, "two active orders expected")
+    v1.wait_for_selector("[data-testid=vendor-order]", timeout=4000); v2.wait_for_selector("[data-testid=vendor-order]", timeout=4000)
+    o1 = v1.get_by_test_id("vendor-order").inner_text(); o2 = v2.get_by_test_id("vendor-order").inner_text()
+    check(v1.get_by_test_id("vendor-order").count() == 1 and v2.get_by_test_id("vendor-order").count() == 1, "counts")
+    check(o1.split("\n")[0] != o2.split("\n")[0], "same order on both")
+    return "2-store cart → 2 orders; S001 and S031 each see exactly their own order"
+
+
+@case("TC-069", "F-44", "With no partner tabs, bots move an order to Delivered without any clicks")
+def t69(pg):
+    sign_in(pg); place_order(pg, ("P0004",))
+    seen = set()
+    for _ in range(60):
+        seen.add(pill(pg))
+        if "Delivered" in pill(pg):
+            break
+        pg.wait_for_timeout(1000)
+    check("Delivered" in pill(pg), f"stuck: {seen}")
+    return f"Auto-progress via bots: {', '.join(sorted(seen))}"
+
+
+@case("TC-070", "F-44", "Simulator settings: bot drivers off keeps the search; legacy no-rider timeout fires")
+def t70(pg):
+    sign_in(pg)
+    sim_message(pg, {"autoDriver": False, "noRiderSec": 0})
+    book_ride(pg); pg.wait_for_timeout(7000)
+    check("Finding you a rider" in pill(pg), f"bot acted while disabled: {pill(pg)}")
+    check(pg.get_by_test_id("advance").count() == 1, "manual skip should still exist")
+    sim_message(pg, {"noRiderSec": 3}); pg.wait_for_timeout(4500)
+    check("No rider found" in pill(pg) and pg.get_by_test_id("retry").is_visible(), f"timeout not applied: {pill(pg)}")
+    return "Bot drivers off → still searching after 7 s (skip button kept); 3 s timeout → 'No rider found' + Retry"
+
+
+@case("TC-071", "F-45", "Simulator page: three signed-in frames, presence list, live board and event log", device="wide")
+def t71(pg):
+    pg.goto(CTX["base"].replace("index.html", "simulator.html")); pg.wait_for_timeout(2500)
+    c, v, d = pg.frame("customer"), pg.frame("vendor"), pg.frame("driver")
+    check(c.get_by_test_id("sign-out").count() == 1 and "Juan" in (c.locator(".hello").text_content() or ""), "customer frame not signed in")
+    check("VENDOR" in v.locator(".role-badge").inner_text().upper() and "DRIVER" in d.locator(".role-badge").inner_text().upper(), "partner frames")
+    d.get_by_test_id("toggle-online").click(); pg.wait_for_timeout(2500)
+    pres = pg.get_by_test_id("sim-presence").inner_text()
+    check("S001" in pres and "Pedro" in pres and "Online" in pres, pres)
+    c.evaluate("location.hash = '#/ride'"); c.wait_for_timeout(300)
+    c.fill("#pickup", "SM North EDSA, Quezon City"); c.fill("#dropoff", "Ayala Triangle, Makati City")
+    c.get_by_test_id("ride-continue").click(); c.get_by_test_id("ride-confirm").click(); c.wait_for_timeout(600)
+    d.get_by_test_id("accept-job").first.click(); pg.wait_for_timeout(500)
+    board = pg.get_by_test_id("sim-active").inner_text(); log = pg.get_by_test_id("sim-log").inner_text()
+    check("real partner" in board and "Pedro S." in board, board)
+    check("new Ride booking" in log and "accepted" in log, log)
+    return f"Frames signed in as customer/vendor/driver; presence: {pres.splitlines()[0]}…; board + log show the ride"
+
+
+@case("TC-072", "F-45", "Simulator on a phone: tabs switch between the three apps and the live board")
+def t72(pg):
+    pg.goto(CTX["base"].replace("index.html", "simulator.html")); pg.wait_for_timeout(1500)
+    vis = lambda app: pg.locator(f".sim-main > [data-app={app}]").is_visible()
+    check(vis("customer") and not vis("driver"), "default should show customer only")
+    pg.locator(".sim-tabs [data-show=driver]").click()
+    check(vis("driver") and not vis("customer"), "driver tab")
+    pg.locator(".sim-tabs [data-show=board]").click()
+    check(vis("board"), "board tab")
+    check(no_overflow(pg), "horizontal overflow")
+    return "390 px: one app at a time; tabs switch Customer/Driver/Board; no overflow"
+
+
+@case("TC-073", "F-46", "A tab opened later receives existing bookings (snapshot) and can act on them")
+def t73(pg):
+    sign_in(pg); bid = book_ride(pg)
+    sim_message(pg, {"autoDriver": False})
+    d = driver_tab(pg)
+    d.wait_for_selector(f"[data-testid=job-card][data-id='{bid}']", timeout=5000)
+    d.locator(f"[data-testid=job-card][data-id='{bid}'] [data-testid=accept-job]").click()
+    wait_pill(pg, "Rider is on the way")
+    return f"Driver tab opened after booking {bid} received it via snapshot and accepted it"
+
+
+@case("TC-074", "F-29", "Driver and vendor screens: no horizontal overflow at 320 px; nav never hides the last control", device="narrow")
+def t74(pg):
+    d = driver_tab(pg); bad = []
+    for h in ("#/driver", "#/driver/earnings", "#/driver/trips", "#/driver/account", "#/driver/active"):
+        d.evaluate("h => location.hash = h", h); d.wait_for_timeout(250)
+        if not no_overflow(d): bad.append(h)
+    v = vendor_tab(pg)
+    for h in ("#/vendor", "#/vendor/orders?tab=done", "#/vendor/menu", "#/vendor/sales", "#/vendor/store"):
+        v.evaluate("h => location.hash = h", h); v.wait_for_timeout(250)
+        if not no_overflow(v): bad.append(h)
+    v.evaluate("window.scrollTo(0, document.body.scrollHeight)"); v.wait_for_timeout(200)
+    gap = v.evaluate("""() => { const n = document.querySelector('.bottom-nav').getBoundingClientRect();
+        const items = [...document.querySelectorAll('.view .svc')]; return n.top - items[items.length - 1].getBoundingClientRect().bottom; }""")
+    check(not bad and gap >= 0, f"overflow on {bad}, gap {gap}")
+    return f"10 partner screens fit 320 px; last control clears the nav by {gap:.0f}px"
+
+
+@case("TC-075", "F-31", "Partner sign-ins and actions store no credentials or names in browser storage")
+def t75(pg):
+    d = driver_tab(pg); v = vendor_tab(pg)
+    sign_in(pg); book_ride(pg); d.get_by_test_id("accept-job").first.click(); pg.wait_for_timeout(300)
+    dump = pg.evaluate("JSON.stringify({ls: {...localStorage}, ss: {...sessionStorage}})")
+    for needle in ("driver@hatidko.test", "Driver1234", "vendor@hatidko.test", "Vendor1234", "Pedro", "Carmen", "Juan", "SM North"):
+        check(needle not in dump, f"{needle} persisted")
+    return f"Storage after driver+vendor+customer activity: {dump[:80]}…"
+
+
+@case("TC-076", "F-46", "Reset demo in one tab reloads the others (a form-signed-in driver is signed out)")
+def t76(pg):
+    d = open_app(pg, "#/driver/signin")
+    d.get_by_test_id("use-demo-D001").click(); d.get_by_test_id("partner-signin-submit").click(); hash_is(d, "#/driver")
+    nav(pg, "#/services"); pg.get_by_test_id("reset-demo").click(); pg.get_by_test_id("dialog-confirm").click()
+    pg.wait_for_timeout(1500)
+    hash_is(d, "#/driver/signin", timeout=6000)
+    return "Customer 'Reset demo' → driver tab reloaded and back at Driver sign in"
 
 
 # ---------------- runner ----------------
@@ -719,10 +1170,11 @@ def main():
         for t in TESTS:
             if only and t["id"] not in only:
                 continue
-            opts = DESKTOP if t["device"] == "desktop" else dict(MOBILE, viewport={"width": 320, "height": 640}) if t["device"] == "narrow" else MOBILE
+            opts = WIDE if t["device"] == "wide" else DESKTOP if t["device"] == "desktop" else dict(MOBILE, viewport={"width": 320, "height": 640}) if t["device"] == "narrow" else MOBILE
             ctx = browser.new_context(**opts)
             pg = ctx.new_page()
             errors = []
+            CTX["base"], CTX["errors"] = args.base, errors
             pg.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
             pg.on("console", lambda m, errors=errors: errors.append(m.text) if m.type == "error" else None)
             start = time.time()
