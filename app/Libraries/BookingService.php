@@ -139,6 +139,13 @@ class BookingService
         if ($errors) {
             return $this->fail('Please check the highlighted fields.', 422, $errors);
         }
+        // The customer confirmed the total on the review screen. If an admin changed the
+        // fares since, ask them to look again instead of charging a different amount.
+        $quoted = $in['total'] ?? null;
+        if (is_numeric($quoted) && abs((float) $quoted - (float) $data['columns']['total']) > 0.009) {
+            return $this->fail(sprintf('HatidKo updated its fares. The new total is ₱%s. Check the details and confirm again.', number_format((float) $data['columns']['total'], 2)), 409, [], 'price_changed')
+                + ['total' => $data['columns']['total']];
+        }
 
         $this->db->transBegin();
 
@@ -174,6 +181,104 @@ class BookingService
         if ($errors) {
             return $this->fail('Please check the highlighted fields.', 422, $errors);
         }
+        $qty = self::cartQty($lines);
+        if (! $qty) {
+            return $this->fail('Your cart is empty.', 422);
+        }
+
+        $this->db->transStart();
+        [$groups, $blocked] = $this->cartGroups($qty);
+        if ($blocked) {
+            $this->db->transComplete();
+
+            return $this->fail('Your cart changed. A store closed or an item sold out while you were checking out. Review your cart.', 409, [], 'cart_changed') + ['blocked' => $blocked];
+        }
+        $quote = $this->deliveryQuote($groups, $form);
+
+        // The customer saw a delivery fee at checkout. If the fares (or the route) changed
+        // since, show the new total instead of charging a different amount.
+        $quoted = $form['quotedTotal'] ?? null;
+        if (is_numeric($quoted) && abs((float) $quoted - (float) $quote['total']) > 0.009) {
+            $this->db->transComplete();
+
+            return $this->fail(sprintf('HatidKo updated its fares. The new total is ₱%s. Check the details and place the order again.', number_format((float) $quote['total'], 2)), 409, [], 'price_changed')
+                + ['quote' => $quote];
+        }
+
+        $ids = [];
+        foreach ($groups as $storeId => $g) {
+            $q       = $quote['stores'][$storeId];
+            $details = [
+                'vendorNames' => [$g['store']['store_name']],
+                'subtotal'    => Pricing::num($g['subtotal']),
+                'pickup'      => $g['store']['store_name'] . ', ' . $g['store']['area'],
+                'dropoff'     => $form['address'],
+                'phone'       => BookingValidator::maskPhone($form['phone']),
+                'delivery'    => $q['delivery'],
+                'service_fee' => $q['serviceFee'],
+                'notes'       => mb_substr((string) ($form['notes'] ?? ''), 0, 200),
+                'km'          => $q['km'],
+                'routeSource' => $q['routeSource'],
+            ];
+            if (! empty($q['surge'])) {
+                $details['surge'] = $q['surge'];
+            }
+            if ($q['minutes'] !== null) {
+                $details['minutes'] = $q['minutes'];
+            }
+            if ($q['pickupLL']) {
+                $details['pickupLL'] = $q['pickupLL'];
+            }
+            if ($q['dropoffLL']) {
+                $details['dropoffLL'] = $q['dropoffLL'];
+            }
+            $ids[] = $this->insertBooking($c, 'order', [
+                'store_id' => $storeId, 'payment' => $form['payment'], 'total' => $g['subtotal'] + $q['delivery'] + ($q['surge'] ?? 0) + $q['serviceFee'],
+            ], $details, $g['lines']);
+        }
+        $this->db->table('cart_items')->where('user_id', $c->userId)->delete();
+        $this->db->transComplete();
+        if (! $this->db->transStatus()) {
+            $this->db->resetTransStatus();
+
+            return $this->fail('We could not place your order. Please try again.', 500);
+        }
+
+        (new Reviews($this->db))->refreshBookings($ids); // real "ordered" counts
+
+        return ['ok' => true, 'orders' => $this->repo->find(static fn ($q) => $q->whereIn('id', $ids))];
+    }
+
+    /**
+     * Checkout quote: per-store delivery fee by road distance (store pin → customer pin)
+     * and the totals, exactly as checkout() will charge them.
+     */
+    public function checkoutQuote(Actor $c, array $lines, array $form): array
+    {
+        if (! $c->is('customer')) {
+            return $this->fail('Sign in as a customer to check out.', 403);
+        }
+        if (trim((string) ($form['address'] ?? '')) === '' && ! Geo::point($form['addressLL'] ?? null)) {
+            return $this->fail('Set your delivery location to see the delivery fee.', 422, ['address' => 'Enter or pin your delivery address.']);
+        }
+        if (($pin = Geo::point($form['addressLL'] ?? null)) && ! Geo::inService($pin)) {
+            return $this->fail('This delivery address is outside the HatidKo service area.', 422, ['address' => 'This delivery address is outside the HatidKo service area.']);
+        }
+        $qty = self::cartQty($lines);
+        if (! $qty) {
+            return $this->fail('Your cart is empty.', 422);
+        }
+        [$groups, $blocked] = $this->cartGroups($qty);
+        if ($blocked) {
+            return $this->fail('Your cart changed. A store closed or an item sold out. Review your cart.', 409, [], 'cart_changed') + ['blocked' => $blocked];
+        }
+
+        return ['ok' => true, 'quote' => $this->deliveryQuote($groups, $form)];
+    }
+
+    /** @return array<string,int> product id => quantity */
+    private static function cartQty(array $lines): array
+    {
         $qty = [];
         foreach ($lines as $l) {
             $pid = (string) ($l['id'] ?? '');
@@ -182,13 +287,15 @@ class BookingService
                 $qty[$pid] = min(Cart::MAX_QTY, ($qty[$pid] ?? 0) + $n);
             }
         }
-        if (! $qty) {
-            return $this->fail('Your cart is empty.', 422);
-        }
 
-        $this->db->transStart();
+        return $qty;
+    }
+
+    /** Cart lines grouped by store, with current prices; and lines that can't be ordered. */
+    private function cartGroups(array $qty): array
+    {
         $products = $this->db->table('products p')
-            ->select('p.id, p.name, p.price, p.is_available, p.store_id, s.name AS store_name, s.area, s.delivery_fee, s.is_open, s.lat, s.lng')
+            ->select('p.id, p.name, p.price, p.is_available, p.store_id, s.name AS store_name, s.area, s.is_open, s.lat, s.lng')
             ->join('stores s', 's.id = p.store_id')->whereIn('p.id', array_keys($qty))
             ->get()->getResultArray();
         $byId = array_column($products, null, 'id');
@@ -210,59 +317,58 @@ class BookingService
             $groups[$p['store_id']]['lines'][]    = ['id' => $pid, 'name' => $p['name'], 'qty' => $n, 'price' => (float) $p['price'], 'total' => $total];
             $groups[$p['store_id']]['subtotal'] += $total;
         }
-        if ($blocked) {
-            $this->db->transComplete();
 
-            return $this->fail('Your cart changed. A store closed or an item sold out while you were checking out. Review your cart.', 409, [], 'cart_changed') + ['blocked' => $blocked];
-        }
+        return [$groups, $blocked];
+    }
 
-        // Map pins: the saved store location is the pickup, the customer's pin the destination.
+    /**
+     * Delivery by distance for each store's order. With both pins the road router
+     * measures store → customer; otherwise the simulated distance between the typed
+     * names is used (labelled 'simulated'). The service fee is charged once, on the
+     * first store's order.
+     */
+    private function deliveryQuote(array $groups, array $form): array
+    {
         $dropLL  = Geo::point($form['addressLL'] ?? null);
         $dropLL  = $dropLL && Geo::inService($dropLL) ? $dropLL : null;
         $routing = new RoutingService($this->db);
-
-        $ids = [];
-        $i   = 0;
+        $stores  = [];
+        $sum     = ['subtotal' => 0.0, 'delivery' => 0.0, 'service' => 0.0];
+        $i       = 0;
         foreach ($groups as $storeId => $g) {
-            $fee     = $i === 0 ? Pricing::MARKET_SERVICE_FEE : 0;
-            $deliver = (float) $g['store']['delivery_fee'];
-            $details = [
-                'vendorNames' => [$g['store']['store_name']],
-                'subtotal'    => Pricing::num($g['subtotal']),
-                'pickup'      => $g['store']['store_name'] . ', ' . $g['store']['area'],
-                'dropoff'     => $form['address'],
-                'phone'       => BookingValidator::maskPhone($form['phone']),
-                'delivery'    => Pricing::num($deliver),
-                'service_fee' => $fee,
-                'notes'       => mb_substr((string) ($form['notes'] ?? ''), 0, 200),
-            ];
-            $storeLL = $g['store']['lat'] !== null ? [(float) $g['store']['lat'], (float) $g['store']['lng']] : null;
-            if ($storeLL) {
-                $details['pickupLL'] = $storeLL;
-            }
-            if ($dropLL) {
-                $details['dropoffLL'] = $dropLL;
-            }
+            $s       = $g['store'];
+            $storeLL = $s['lat'] !== null ? [(float) $s['lat'], (float) $s['lng']] : null;
             if ($storeLL && $dropLL) {
-                $r                      = $routing->route([$storeLL, $dropLL]);
-                $details['km']          = max(0.5, round($r['distance'] / 100) / 10);
-                $details['minutes']     = max(1, (int) round($r['duration'] / 60));
-                $details['routeSource'] = $r['provider'];
+                $r       = $routing->route([$storeLL, $dropLL]);
+                $km      = max(0.5, round($r['distance'] / 100) / 10);
+                $minutes = max(1, (int) round($r['duration'] / 60));
+                $source  = $r['provider'];
+            } else {
+                $sim     = Pricing::simulateRoute($s['store_name'] . ', ' . $s['area'], (string) ($form['address'] ?? ''));
+                $km      = $sim['km'];
+                $minutes = $sim['minutes'];
+                $source  = 'simulated';
             }
-            $ids[] = $this->insertBooking($c, 'order', [
-                'store_id' => $storeId, 'payment' => $form['payment'], 'total' => $g['subtotal'] + $deliver + $fee,
-            ], $details, $g['lines']);
+            $fee      = Pricing::marketDelivery($km);
+            $service  = $i === 0 ? Pricing::marketServiceFee() : 0;
+            $stores[$storeId] = [
+                'storeId' => $storeId, 'name' => $s['store_name'], 'km' => $km, 'minutes' => $minutes, 'routeSource' => $source,
+                'delivery' => $fee['delivery'], 'surge' => $fee['surge'] ?? 0, 'serviceFee' => $service, 'subtotal' => Pricing::num($g['subtotal']),
+                'pickupLL' => $storeLL, 'dropoffLL' => $dropLL,
+            ];
+            $sum['subtotal'] += $g['subtotal'];
+            $sum['delivery'] += $fee['delivery'] + ($fee['surge'] ?? 0);
+            $sum['service'] += $service;
             $i++;
         }
-        $this->db->table('cart_items')->where('user_id', $c->userId)->delete();
-        $this->db->transComplete();
-        if (! $this->db->transStatus()) {
-            $this->db->resetTransStatus();
 
-            return $this->fail('We could not place your order. Please try again.', 500);
-        }
-
-        return ['ok' => true, 'orders' => $this->repo->find(static fn ($q) => $q->whereIn('id', $ids))];
+        return [
+            'stores'   => $stores,
+            'subtotal' => Pricing::num($sum['subtotal']),
+            'delivery' => Pricing::num($sum['delivery']),
+            'service'  => Pricing::num($sum['service']),
+            'total'    => Pricing::num($sum['subtotal'] + $sum['delivery'] + $sum['service']),
+        ];
     }
 
     public function cancel(Actor $a, string $id, string $reason = ''): array
@@ -637,6 +743,10 @@ class BookingService
                 $this->db->table('booking_events')->insert($e + ['booking_id' => $id, 'at_ms' => $now]);
             }
             $this->db->transCommit();
+            // A cancelled order no longer counts toward its products' "ordered" numbers.
+            if ($row['service'] === 'order' && isset($set['status']) && $set['status'] !== $row['status'] && in_array($set['status'], Reviews::NOT_ORDERED, true)) {
+                (new Reviews($this->db))->refreshBookings([$id]);
+            }
         } catch (Throwable $e) {
             $this->abort();
             log_message('error', 'booking mutate {id} failed: {msg}', ['id' => $id, 'msg' => $e->getMessage()]);

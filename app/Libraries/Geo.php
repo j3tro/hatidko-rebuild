@@ -5,9 +5,6 @@ namespace App\Libraries;
 /** Small geographic helpers. Coordinates are [lat, lng] in degrees. */
 final class Geo
 {
-    /** Rough service box: the Philippines. */
-    private const BOX = ['minLat' => 4.5, 'maxLat' => 21.2, 'minLng' => 116.9, 'maxLng' => 126.7];
-
     /** Great-circle distance in metres. */
     public static function distance(float $lat1, float $lng1, float $lat2, float $lng2): float
     {
@@ -37,9 +34,9 @@ final class Geo
         return [round($lat, 6), round($lng, 6)];
     }
 
-    /** True when the point is inside HatidKo's service box. */
+    /** True when the point is inside an admin-set service area (see ServiceArea). */
     public static function inService(array $p): bool
     {
-        return $p[0] >= self::BOX['minLat'] && $p[0] <= self::BOX['maxLat'] && $p[1] >= self::BOX['minLng'] && $p[1] <= self::BOX['maxLng'];
+        return ServiceArea::contains($p);
     }
 }

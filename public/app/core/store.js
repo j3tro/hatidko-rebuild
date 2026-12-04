@@ -23,6 +23,7 @@ export const state = {
   sim: { autoDriver: true, autoVendor: true, noRiderSec: 90 },
   comms: { chat: {}, call: null }, // unread chat per booking + current call (server)
   admin: { pending: { wallet: 0, credit: 0 } }, // admin console: top-ups waiting for review
+  pricingRev: '',         // admin fare rates version (models/pricing.js)
   catalogRev: 0,          // bumps when vendor edits arrive
   syncedAt: 0,
   offline: false,

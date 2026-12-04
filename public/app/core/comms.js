@@ -1,11 +1,23 @@
 // Chat and call plumbing shared by the customer, driver and vendor apps.
 // The server keeps every message and the call state; /sync brings
 // `comms: { chat: { [bookingId]: { unread, last } }, call }` every ~2 s.
-import { api } from './api.js';
+import { api, fetchBlobUrl } from './api.js';
 import { state, subscribe } from './store.js';
 
 export const getMessages = (bookingId, after = 0) => api.get(`comms/${encodeURIComponent(bookingId)}/messages?after=${after}`);
-export const sendMessage = (bookingId, body) => api.post(`comms/${encodeURIComponent(bookingId)}/messages`, { body });
+export const sendMessage = (bookingId, body, photo) => api.post(`comms/${encodeURIComponent(bookingId)}/messages`, photo ? { body, photo } : { body });
+
+/** Chat photos are private to the booking's parties: load once, keep the object URL. */
+const photoCache = new Map();
+export function chatPhotoUrl(bookingId, messageId) {
+  const key = `${bookingId}/${messageId}`;
+  if (!photoCache.has(key)) {
+    const p = fetchBlobUrl(`comms/${encodeURIComponent(bookingId)}/photos/${messageId}`);
+    photoCache.set(key, p);
+    p.then((url) => { if (!url) photoCache.delete(key); });
+  }
+  return photoCache.get(key);
+}
 export const requestCall = (bookingId, to) => api.post(`comms/${encodeURIComponent(bookingId)}/calls`, to ? { to } : {});
 export const answerCall = (id) => api.post(`comms/calls/${id}/answer`, {});
 export const hangUpCall = (id) => api.post(`comms/calls/${id}/hangup`, {});

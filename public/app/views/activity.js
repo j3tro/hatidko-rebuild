@@ -47,10 +47,43 @@ function trackNote(b, waiting) {
   return waiting.real ? `${waiting.name} is handling your booking. Updates appear here live.` : 'Simulated rider. Status updates every few seconds.';
 }
 
+/** The rider's real average from customer reviews. */
+export const riderRating = (d) => (d.bot ? '' : d.ratingCount
+  ? html`<small class="rider-rating" data-testid="rider-rating">★ ${Number(d.rating).toFixed(1)} · ${d.ratingCount} rating${d.ratingCount === 1 ? '' : 's'}</small>`
+  : html`<small class="rider-rating" data-testid="rider-rating">New rider · no ratings yet</small>`);
+
+/** Star picker: buttons in a radiogroup; the chosen value lives on the group. */
+const starPicker = (group, value, label) => html`<div class="stars" role="radiogroup" aria-label="${label}" data-group="${group}" data-value="${value || ''}">
+  ${[1, 2, 3, 4, 5].map((n) => html`<button type="button" role="radio" aria-checked="${String(value === n)}" class="star ${value >= n ? 'on' : ''}" data-action="star" data-stars="${n}" aria-label="${`${n} star${n > 1 ? 's' : ''}`}">★</button>`)}
+</div>`;
+
+/** After completion: rate the rider and (orders) each product, with optional comments. */
+function reviewCardView(b) {
+  const rv = b.reviews || {};
+  const driverStars = rv.driver?.stars || b.rating || 0;
+  const lines = b.service === 'order' ? (b.lines || []) : [];
+  const done = (!b.driver || driverStars) && lines.every((l) => rv.products?.[l.id]);
+  return html`<section class="card review-card" data-testid="review-card">
+    <h2 class="card-title">${done ? 'Your review' : 'How did it go?'}</h2>
+    <p class="hint">${done ? 'Thanks! You can change your stars or comments any time.' : 'Your stars help other customers and show riders and stores how they are doing.'}</p>
+    ${b.driver ? html`<div class="review-block" data-testid="review-rider">
+      <strong>Rider · ${b.driver.name}</strong>
+      ${starPicker('driver', driverStars, `Rate ${b.driver.name}`)}
+      ${b.driver.bot ? '' : html`<label class="sr-only" for="rv-driver">Comment about the rider</label><textarea id="rv-driver" rows="2" maxlength="300" placeholder="Optional: what was good or could be better?" data-comment="driver">${rv.driver?.comment || ''}</textarea>`}
+    </div>` : ''}
+    ${lines.map((l) => html`<div class="review-block" data-testid="review-product">
+      <strong>${l.name}</strong>
+      ${starPicker(`p:${l.id}`, rv.products?.[l.id]?.stars || 0, `Rate ${l.name}`)}
+      <label class="sr-only" for="${`rv-${l.id}`}">Comment about ${l.name}</label><textarea id="${`rv-${l.id}`}" rows="2" maxlength="300" placeholder="Optional: how was it?" data-comment="${`p:${l.id}`}">${rv.products?.[l.id]?.comment || ''}</textarea>
+    </div>`)}
+    <button type="button" class="btn btn-primary btn-block" data-action="save-review" data-testid="save-review">${done ? 'Update review' : 'Send review'}</button>
+  </section>`;
+}
+
 function driverCardView(b) {
   const d = b.driver;
   return html`<section class="card rider-card" data-testid="rider-card">
-    <div class="rider-top"><span class="avatar">${d.name[0]}</span><div><strong data-testid="rider-name">${d.name}</strong><small>${d.model} · ${d.color} · ${d.plate}</small><small>LGU No. ${d.lgu}${d.bot ? ' · Simulated rider' : ' · HatidKo driver'}</small></div>
+    <div class="rider-top"><span class="avatar">${d.name[0]}</span><div><strong data-testid="rider-name">${d.name}</strong>${riderRating(d)}<small>${d.model} · ${d.color} · ${d.plate}</small><small>LGU No. ${d.lgu}${d.bot ? ' · Simulated rider' : ' · HatidKo driver'}</small></div>
     <div class="rider-actions"><button class="icon-btn" type="button" data-action="call" data-to="driver" aria-label="Call rider" data-testid="call-rider">${icon('phone')}</button><button class="icon-btn" type="button" data-action="chat" data-chat-for="${b.id}" aria-label="Message rider" data-testid="chat-rider">${icon('chat')}</button></div></div>
   </section>`;
 }
@@ -71,7 +104,7 @@ export function bookingDetailView(b, { canSkip = false, waiting = null } = {}) {
   if (b.service === 'order') {
     rows.push(['Store', b.vendorNames.join(', ')]);
     b.lines.forEach((l) => rows.push([`${l.name} × ${l.qty}`, peso(l.total)]));
-    rows.push(['Delivery fee', peso(b.delivery)]);
+    rows.push([`Delivery fee${b.km ? ` (${b.km} km)` : ''}`, peso((b.delivery || 0) + (b.surge || 0))]);
     if (b.service_fee) rows.push(['Service fee', peso(b.service_fee)]);
     rows.push(['Deliver to', b.dropoff]);
     if (b.prepMinutes) rows.push(['Preparation time', `${b.prepMinutes} min`]);
@@ -99,8 +132,7 @@ export function bookingDetailView(b, { canSkip = false, waiting = null } = {}) {
     ${b.service === 'order' && live && !showRider ? storeContactView(b) : ''}
     <section class="card"><h2 class="card-title">Status</h2>${timeline(b)}</section>
     <section class="card"><h2 class="card-title">Details</h2>${summaryRows(rows, 'Total', b.total)}</section>
-    ${b.status === 'completed' && b.driver ? html`<section class="card" data-testid="rate-card"><h2 class="card-title">${b.rating ? 'Your rating' : `Rate ${b.driver.name}`}</h2>
-      <div class="stars" role="radiogroup" aria-label="Rate rider">${[1, 2, 3, 4, 5].map((n) => html`<button type="button" role="radio" aria-checked="${String(b.rating === n)}" class="star ${b.rating >= n ? 'on' : ''}" data-action="rate" data-stars="${n}" aria-label="${n} star${n > 1 ? 's' : ''}">★</button>`)}</div></section>` : ''}
+    ${b.status === 'completed' && (b.driver || (b.service === 'order' && (b.lines || []).length)) ? reviewCardView(b) : ''}
     <div class="actions-row">
       ${canSkip ? html`<button class="btn btn-soft" type="button" data-action="advance" data-testid="advance">${icon('flask')} Skip ahead (simulator)</button>` : ''}
       ${b.status === 'no_rider_found' ? html`<button class="btn btn-primary" type="button" data-action="retry" data-testid="retry">Retry booking</button>` : ''}

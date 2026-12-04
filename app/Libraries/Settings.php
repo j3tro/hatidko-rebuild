@@ -19,6 +19,10 @@ final class Settings
         'customer_topup_auto_approve' => 0,
         // When 0, driver credit top-ups wait for an admin.
         'driver_topup_auto_approve' => 0,
+        // A product shows "Popular" once at least this many units were ordered.
+        'badge_popular_min' => 5,
+        // New products show "New" for this many days (admins can change each product).
+        'badge_new_days' => 14,
     ];
 
     /** Validation and labels for the admin settings screen. */
@@ -27,6 +31,8 @@ final class Settings
         'driver_min_credit'           => ['label' => 'Minimum driver credit (₱)', 'min' => 0, 'max' => 5000, 'type' => 'number'],
         'customer_topup_auto_approve' => ['label' => 'Auto-approve customer top-ups', 'type' => 'bool'],
         'driver_topup_auto_approve'   => ['label' => 'Auto-approve driver credit top-ups', 'type' => 'bool'],
+        'badge_popular_min'           => ['label' => 'Orders needed for "Popular"', 'min' => 1, 'max' => 1000, 'type' => 'number'],
+        'badge_new_days'              => ['label' => 'Days a new product shows "New"', 'min' => 1, 'max' => 90, 'type' => 'number'],
     ];
 
     private static ?array $cache = null;

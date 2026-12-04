@@ -117,6 +117,9 @@ class MapSeeder extends Seeder
         'D004' => [11.093102, 124.992246], 'D005' => [11.084253, 125.015862],
     ];
 
+    /** Default quick-search places (also set by migration 000011 on existing databases). */
+    public const QUICK = ['Tanauan Public Plaza', 'Tanauan New Public Market', 'J & F Mall (Puregold Tanauan)', 'Tanauan Municipal Hall', 'St. Vincent Ferrer Parish Church', 'Tanauan National High School'];
+
     public static function inTanauan(?float $lat, ?float $lng): bool
     {
         return $lat !== null && $lng !== null && $lat >= self::BOX[0] && $lat <= self::BOX[1] && $lng >= self::BOX[2] && $lng <= self::BOX[3];
@@ -131,6 +134,12 @@ class MapSeeder extends Seeder
         $this->db->table('map_places')->ignore(true)->insertBatch(array_map(static fn ($p, $i) => [
             'name' => $p[0], 'kind' => $p[1], 'address' => $p[2], 'lat' => $p[3], 'lng' => $p[4], 'sort' => $i + 1,
         ], self::PLACES, array_keys(self::PLACES)));
+        // First run only: a few landmarks as quick-search places (admins change them later).
+        if ($this->db->query("SHOW COLUMNS FROM map_places LIKE 'is_quick'")->getResultArray() && ! $this->db->table('map_places')->where('is_quick', 1)->countAllResults()) {
+            foreach (self::QUICK as $i => $name) {
+                $this->db->table('map_places')->where('name', $name)->update(['is_quick' => 1, 'quick_sort' => $i + 1]);
+            }
+        }
 
         $rev = null; // open apps receive moved stores through the catalog sync
         foreach ($this->db->table('stores')->select('id, lat, lng')->orderBy('id')->get()->getResultArray() as $i => $s) {

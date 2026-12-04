@@ -307,7 +307,7 @@ final class AdminApiTest extends CIUnitTestCase
 
         // The super admin role cannot be reduced; the last super admin cannot be demoted.
         $this->api('post', 'admin/roles/admin', $super, ['permissions' => ['accounts.view']]);
-        $this->assertCount(6, array_column($this->api('get', 'admin/roles', $super)['roles'], null, 'key')['admin']['permissions']);
+        $this->assertCount(count(Permissions::CATALOG['admin']), array_column($this->api('get', 'admin/roles', $super)['roles'], null, 'key')['admin']['permissions']);
         $b = $this->api('post', 'admin/accounts', $super, ['type' => 'admin', 'firstName' => 'Bea', 'lastName' => 'Boss', 'email' => 'bea@hatidko.test', 'password' => 'Bea123456']);
         $bea = $this->as($b['account']['id']);
         $this->assertTrue($this->api('post', "admin/accounts/{$superU}", $bea, ['status' => 'suspended', 'statusNote' => 'Left the company'])['ok']);

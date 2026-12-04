@@ -2,6 +2,7 @@
 import { html, icon, raw } from '../core/html.js';
 import { peso, pesoShort } from '../core/format.js';
 import { href } from '../core/router.js';
+import { productBadges } from '../models/catalog.js';
 
 export const NAV = [
   { key: 'ride', label: 'Ride', icon: 'ride', path: '/ride' },
@@ -89,12 +90,14 @@ export function productCard(p, store, qty = 0) {
     <a class="p-link" href="#/market/product/${p.id}" aria-label="${p.name}, ${peso(p.price)}">
       <div class="p-media">${img(p.image, '', 'p-img')}
         <span class="p-type ${p.type}">${p.type === 'food' ? 'Food' : 'Item'}</span>
+        ${badgePills(productBadges(p))}
         ${p.available ? '' : html`<span class="p-off">Sold out</span>`}
       </div>
       <div class="p-body">
         <h3 class="p-name">${p.name}</h3>
         <p class="p-store">${store.name}</p>
-        <div class="p-meta"><span class="p-price">${pesoShort(p.price)}</span><span class="p-rate">${icon('star')}${p.rating.toFixed(1)}</span></div>
+        <div class="p-meta"><span class="p-price">${pesoShort(p.price)}</span>${ratingChip(p.rating, p.ratingCount)}</div>
+        ${p.sold ? html`<p class="p-sold" data-testid="p-sold">${p.sold.toLocaleString('en-PH')} ordered</p>` : ''}
       </div>
     </a>
     ${p.available ? html`<button type="button" class="p-add ${qty ? 'has-qty' : ''}" data-action="add" data-id="${p.id}" aria-label="${`Add ${p.name} to cart`}">
@@ -102,13 +105,26 @@ export function productCard(p, store, qty = 0) {
   </article>`;
 }
 
+const BADGE = { featured: 'Featured', new: 'New', popular: 'Popular' };
+/** Small Featured / New / Popular pills over a product photo. */
+export function badgePills(list) {
+  return list.length ? html`<span class="p-badges">${list.map((b) => html`<span class="p-badge ${b}" data-testid="${`badge-${b}`}">${BADGE[b]}</span>`)}</span>` : '';
+}
+/** "★ 4.6 (12)", or "No ratings yet". */
+export function ratingChip(rating, count) {
+  return count ? html`<span class="p-rate" aria-label="${`Rated ${Number(rating).toFixed(1)} out of 5 from ${count} review${count === 1 ? '' : 's'}`}">${icon('star')}${Number(rating).toFixed(1)} <small>(${count})</small></span>`
+    : html`<span class="p-rate is-new">No ratings yet</span>`;
+}
+/** Read-only stars, e.g. ★★★★☆. */
+export const starLine = (n) => html`<span class="star-line" aria-label="${`${n} out of 5 stars`}">${'★'.repeat(n)}<span class="off">${'★'.repeat(5 - n)}</span></span>`;
+
 export function storeCard(s) {
   return html`<a class="s-card" href="#/market/store/${s.id}" data-testid="store-card">
     <div class="s-media">${img(s.photo, '', 's-img')}<span class="demo-badge">Demo vendor</span></div>
     <div class="s-body">
       <h3>${s.name}</h3>
       <p>${s.categoryLabel} · ${s.area.split(',')[0]}</p>
-      <p class="s-meta">${icon('star')} ${s.rating} · ${s.etaMin}–${s.etaMin + 10} min · ${s.isOpen ? html`<span class="ok">Open</span>` : html`<span class="warn">Closed</span>`}</p>
+      <p class="s-meta">${icon('star')} ${s.reviews ? `${Number(s.rating).toFixed(1)} (${s.reviews})` : 'No ratings yet'} · ${s.etaMin}–${s.etaMin + 10} min · ${s.isOpen ? html`<span class="ok">Open</span>` : html`<span class="warn">Closed</span>`}</p>
     </div>
   </a>`;
 }

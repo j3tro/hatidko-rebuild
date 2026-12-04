@@ -19,6 +19,30 @@ const FALLBACK = {
   routing: 'estimate', demo: false,
 };
 
+/** Polygon ring ([lng,lat]…) approximating a circle of `metres` around [lat,lng]. */
+export function circleRing(ll, metres, steps = 72) {
+  const ring = [];
+  const dLat = metres / 110574;
+  const dLng = metres / (111320 * Math.max(0.2, Math.cos((ll[0] * Math.PI) / 180)));
+  for (let i = 0; i <= steps; i += 1) {
+    const a = (i / steps) * Math.PI * 2;
+    ring.push([ll[1] + dLng * Math.sin(a), ll[0] + dLat * Math.cos(a)]);
+  }
+  return ring;
+}
+
+/** Is [lat,lng] inside one of the service areas from maps/config? (The server decides; this is for instant hints.) */
+export function insideZones(ll, zones) {
+  if (!ll || !zones?.length) return true;
+  return zones.some((z) => metresBetween(ll, [z.lat, z.lng]) <= z.radius);
+}
+function metresBetween(a, b) {
+  const R = 6371000; const r = Math.PI / 180;
+  const dLat = (b[0] - a[0]) * r; const dLng = (b[1] - a[1]) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
 let cfgPromise = null;
 let libPromise = null;
 
@@ -234,6 +258,33 @@ class HatidMap {
     this.map.addLayer({ id, type: 'fill', source: id, paint: { 'fill-color': '#22a650', 'fill-opacity': 0.12 } }, this.#firstSymbolLayer());
   }
 
+  /**
+   * Service-area circles. zones = [{ id, lat, lng, radius (m), active }].
+   * `selected` is highlighted orange; inactive zones are dashed and faint.
+   */
+  async circles(id, zones, { selected = null } = {}) {
+    await this.ready;
+    if (this.destroyed) return;
+    const data = {
+      type: 'FeatureCollection',
+      features: (zones || []).map((z) => ({
+        type: 'Feature',
+        properties: { sel: z.id === selected ? 1 : 0, off: z.active === false ? 1 : 0 },
+        geometry: { type: 'Polygon', coordinates: [circleRing([z.lat, z.lng], z.radius)] },
+      })),
+    };
+    if (this.map.getSource(id)) { this.map.getSource(id).setData(data); return; }
+    this.map.addSource(id, { type: 'geojson', data });
+    this.sources.add(id);
+    const before = this.#firstSymbolLayer();
+    const sel = ['==', ['get', 'sel'], 1];
+    const off = ['==', ['get', 'off'], 1];
+    this.map.addLayer({ id: `${id}-fill`, type: 'fill', source: id, paint: { 'fill-color': ['case', sel, '#f08a24', '#16a34a'], 'fill-opacity': ['case', off, 0.03, sel, 0.14, 0.08] } }, before);
+    // line-dasharray cannot vary per feature, so inactive zones get their own dashed layer.
+    this.map.addLayer({ id: `${id}-line`, type: 'line', source: id, filter: ['!=', ['get', 'off'], 1], paint: { 'line-color': ['case', sel, '#e36a0c', '#0e7a3d'], 'line-width': ['case', sel, 3, 2] } }, before);
+    this.map.addLayer({ id: `${id}-off`, type: 'line', source: id, filter: ['==', ['get', 'off'], 1], paint: { 'line-color': ['case', sel, '#e36a0c', '#7c8b82'], 'line-width': 2, 'line-dasharray': [2, 2] } }, before);
+  }
+
   /** Fit to [lat,lng] points. */
   fit(points, { padding = 56, maxZoom = 16, duration = 600 } = {}) {
     const pts = (points || []).filter(Boolean);
@@ -305,7 +356,13 @@ export async function createMap(container, opts = {}) {
     maxZoom: 19,
     fadeDuration: 150,
   });
-  map.addControl(new gl.AttributionControl({ compact: true }), 'bottom-left');
+  // Map data credit as plain text: OpenStreetMap's licence asks for credit, but no
+  // links or logos here, so a stray tap never takes the user off the app.
+  const credit = document.createElement('div');
+  credit.className = 'map-credit';
+  credit.setAttribute('aria-hidden', 'true');
+  credit.textContent = '© OpenStreetMap';
+  container.append(credit);
   if (opts.controls !== false && opts.interactive !== false) {
     map.addControl(new gl.NavigationControl({ showCompass: opts.compass !== false, visualizePitch: true }), opts.controlsPosition || 'top-right');
   }

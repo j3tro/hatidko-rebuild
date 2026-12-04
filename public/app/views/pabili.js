@@ -1,6 +1,6 @@
 import { html, icon } from '../core/html.js';
 import { peso } from '../core/format.js';
-import { PABILI, PAYMENT_METHODS, pabiliCharges } from '../models/pricing.js';
+import { PABILI, PAYMENT_METHODS, pabiliCharges, surgeLabel } from '../models/pricing.js';
 import { pageHead, steps, summaryRows, demoOutcome, field } from './components.js';
 import { paymentField, routeSummary, tripMapCard, placeField } from './booking-shared.js';
 
@@ -41,8 +41,23 @@ export function pabiliFormView(d) {
   </form>`;
 }
 
-export function pabiliReviewView(d, route, signedIn) {
+/** The price card of the review screen; redrawn in place when admins change the fares. */
+export function pabiliFareCard(d, route) {
   const c = pabiliCharges(route.km, d.budget);
+  return html`<section class="card" data-fare-summary>
+      ${summaryRows([
+        ['Payment', PAYMENT_METHODS.find((p) => p.code === d.payment)?.name],
+        d.notes && ['Instructions', d.notes],
+        ['Delivery fee', peso(c.delivery)],
+        c.surge && [surgeLabel(), peso(c.surge)],
+        ['Pabili service fee', peso(c.service)],
+        ['Estimated item budget', c.budget ? peso(c.budget) : 'Pay actual receipt amount'],
+      ], 'Estimated total', c.total)}
+      <p class="hint">The rider uploads the receipt. You pay the actual item cost plus fees.</p>
+    </section>`;
+}
+
+export function pabiliReviewView(d, route, signedIn) {
   return html`${pageHead('Review Pabili', { back: '#/pabili' })}
   ${steps(['List', 'Review', 'Track'], 1)}
   <div class="stack" data-testid="pabili-review">
@@ -52,16 +67,7 @@ export function pabiliReviewView(d, route, signedIn) {
       ${d.store ? html`<p class="muted">${icon('store')} ${d.store}</p>` : ''}
     </section>
     <section class="card">${routeSummary(d, route.km, route.minutes, route.source)}</section>
-    <section class="card">
-      ${summaryRows([
-        ['Payment', PAYMENT_METHODS.find((p) => p.code === d.payment)?.name],
-        d.notes && ['Instructions', d.notes],
-        ['Delivery fee', peso(c.delivery)],
-        ['Pabili service fee', peso(c.service)],
-        ['Estimated item budget', c.budget ? peso(c.budget) : 'Pay actual receipt amount'],
-      ], 'Estimated total', c.total)}
-      <p class="hint">The rider uploads the receipt. You pay the actual item cost plus fees.</p>
-    </section>
+    ${pabiliFareCard(d, route)}
     ${demoOutcome()}
     <div class="form-alert" aria-live="assertive"></div>
     <div class="sticky-cta">

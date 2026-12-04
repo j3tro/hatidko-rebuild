@@ -9,7 +9,8 @@ use CodeIgniter\HTTP\ResponseInterface;
  * Chat and voice calls between a booking's customer, rider and store.
  *
  *   GET  /api/v1/comms/:booking/messages?after=N   thread (marks it read)
- *   POST /api/v1/comms/:booking/messages            {body}
+ *   POST /api/v1/comms/:booking/messages            {body, photo?: data URL}
+ *   GET  /api/v1/comms/:booking/photos/:message     photo bytes (parties only)
  *   POST /api/v1/comms/:booking/calls               {to?: driver|customer|vendor}
  *   POST /api/v1/comms/calls/:id/answer
  *   POST /api/v1/comms/calls/:id/hangup             cancel, decline or end
@@ -36,7 +37,25 @@ class CommsController extends ApiController
 
     public function send(string $bookingId): ResponseInterface
     {
-        return $this->signedIn() ?? $this->throttled('chat', 30) ?? $this->result((new Comms($this->db))->send($this->actor, $bookingId, $this->input()['body'] ?? ''));
+        $in    = $this->input();
+        $photo = $in['photo'] ?? null;
+
+        return $this->signedIn() ?? $this->throttled('chat', 30) ?? ($photo ? $this->throttled('photo', 10) : null)
+            ?? $this->result((new Comms($this->db))->send($this->actor, $bookingId, $in['body'] ?? '', $photo));
+    }
+
+    public function photo(string $bookingId, string $messageId): ResponseInterface
+    {
+        if ($r = $this->signedIn()) {
+            return $r;
+        }
+        $res = (new Comms($this->db))->photo($this->actor, $bookingId, (int) $messageId);
+        if (! $res['ok']) {
+            return $this->result($res);
+        }
+
+        return $this->response->setHeader('Content-Type', $res['mime'])->setHeader('Cache-Control', 'private, max-age=86400')
+            ->setHeader('X-Content-Type-Options', 'nosniff')->setBody((string) file_get_contents($res['path']));
     }
 
     public function call(string $bookingId): ResponseInterface

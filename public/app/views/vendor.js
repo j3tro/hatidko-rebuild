@@ -50,7 +50,7 @@ export function orderCard(b) {
   </article>`;
 }
 
-export function vendorHomeView({ store, sum, fresh, active, acc }) {
+export function vendorHomeView({ store, sum, fresh, active, acc, blockers = [] }) {
   return html`<section class="v-hero" data-testid="vendor-home">
     ${img(store.photo, '', 'v-hero-img')}
     <div class="v-hero-body">
@@ -58,10 +58,10 @@ export function vendorHomeView({ store, sum, fresh, active, acc }) {
       <h1>${store.name}</h1>
       <p>${store.categoryLabel} · ${store.area}</p>
     </div>
-    ${storeSwitch(store)}
+    ${store.suspended ? html`<span class="pill pill-bad">Suspended</span>` : storeSwitch(store)}
   </section>
-  ${store.isOpen ? '' : html`<div class="alert alert-info" role="status">${icon('info')}<div>Your store is closed. Customers can browse but cannot add your products to their cart.</div></div>`}
-  ${store.locationSetByVendor ? '' : html`<a class="alert alert-info loc-nudge" href="#/vendor/store/location" data-testid="location-nudge">${icon('pin')}<div><strong>Confirm your store location</strong><br>Your pin is approximate. Set it exactly so riders find you fast.</div>${icon('chev')}</a>`}
+  ${store.suspended ? suspendedAlert(store) : blockers.length ? setupChecklist(blockers) : store.isOpen ? '' : html`<div class="alert alert-info" role="status">${icon('info')}<div>Your store is closed. Customers can browse but cannot add your products to their cart.</div></div>`}
+  ${store.locationSetByVendor || blockers.some((b) => b.key === 'location') ? '' : html`<a class="alert alert-info loc-nudge" href="#/vendor/store/location" data-testid="location-nudge">${icon('pin')}<div><strong>Confirm your store location</strong><br>Your pin is approximate. Set it exactly so riders find you fast.</div>${icon('chev')}</a>`}
   <section class="stat-row" aria-label="Today">
     <div class="stat"><small>New orders</small><strong data-testid="new-count">${sum.newCount}</strong></div>
     <div class="stat"><small>In progress</small><strong>${sum.activeCount}</strong></div>
@@ -113,7 +113,7 @@ export function vendorMenuView({ store, list, q, filter, counts, cats = [], cat 
 }
 
 /** Add/edit product form with device upload + rear-camera capture. */
-export function vendorProductView({ store, mode, values, categories, errors = {} }) {
+export function vendorProductView({ store, mode, values, categories, errors = {}, back = '/vendor/menu' }) {
   const editing = mode === 'edit';
   const food = store.type === 'food';
   const err = (k) => html`<p class="err" ${errors[k] ? '' : raw('hidden')}>${errors[k] || ''}</p>`;
@@ -121,7 +121,7 @@ export function vendorProductView({ store, mode, values, categories, errors = {}
       <input type="radio" name="category" value="${c.key}" ${c.key === values.category ? raw('checked') : ''} data-testid="${`cat-${c.key}`}">
       <span>${icon(c.icon)}${c.label}</span>
     </label>`);
-  return html`${pageHead(editing ? 'Edit product' : 'Add product', { back: '#/vendor/menu', sub: store.name })}
+  return html`${pageHead(editing ? 'Edit product' : 'Add product', { back: `#${back}`, sub: store.name })}
   <form class="prod-form" novalidate data-testid="product-form">
     <section class="card prod-photo">
       <div class="img-drop">
@@ -178,7 +178,7 @@ export function vendorProductView({ store, mode, values, categories, errors = {}
     </section>
     <div class="form-actions">
       <button type="submit" class="btn btn-primary btn-block" data-testid="save-product">${icon('check')} ${editing ? 'Save changes' : 'Add product'}</button>
-      <a class="btn btn-ghost btn-block" href="#/vendor/menu">Cancel</a>
+      <a class="btn btn-ghost btn-block" href="#${back}">Cancel</a>
       ${editing ? html`<button type="button" class="btn btn-danger-ghost btn-block" data-action="delete" data-testid="delete-product">${icon('trash')} Delete product</button>` : ''}
     </div>
   </form>`;
@@ -214,10 +214,10 @@ export function storeLocationCard(store, addressLine) {
 }
 
 /** Store location picker: small map, search, GPS, draggable pin and address fields. */
-export function vendorLocationView(store) {
+export function vendorLocationView(store, back = '/vendor/store') {
   const a = store.address || {};
   const updating = store.locationSetByVendor;
-  return html`${pageHead('Store location', { back: '#/vendor/store', sub: `${store.name} · riders navigate to this pin` })}
+  return html`${pageHead('Store location', { back: `#${back}`, sub: `${store.name} · riders navigate to this pin` })}
   <form class="stack" id="loc-form" novalidate data-testid="store-location-form">
     <section class="card">
       <div class="field place-field">
@@ -246,16 +246,25 @@ export function vendorLocationView(store) {
       ${field({ id: 'landmark', label: 'Landmark (optional)', value: a.landmark, placeholder: 'e.g. Beside the 7-Eleven, blue gate', hint: 'Helps riders find your entrance.' })}
     </section>
     <div class="form-alert" aria-live="assertive"></div>
-    <div class="sticky-cta"><a class="btn btn-ghost" href="#/vendor/store">Cancel</a><button type="submit" class="btn btn-primary btn-lg grow" data-testid="save-store-location">${icon('check')} ${updating ? 'Update location' : 'Save location'}</button></div>
+    <div class="sticky-cta"><a class="btn btn-ghost" href="#${back}">Cancel</a><button type="submit" class="btn btn-primary btn-lg grow" data-testid="save-store-location">${icon('check')} ${updating ? 'Update location' : 'Save location'}</button></div>
   </form>`;
 }
 
-export function vendorStoreView({ store, acc, productCount, addressLine }) {
+export function vendorStoreView({ store, acc, productCount, addressLine, blockers = [] }) {
   return html`${pageHead('Store profile')}
-  <section class="card store-row"><div><strong>Store status</strong><p class="muted">${store.isOpen ? 'Open: customers can order now.' : 'Closed: ordering is paused.'}</p></div>${storeSwitch(store)}</section>
+  ${store.suspended ? suspendedAlert(store) : blockers.length ? setupChecklist(blockers) : ''}
+  <section class="card store-cover-card" data-testid="store-cover-card">
+    <div class="cover-preview ${store.photo ? '' : 'is-empty'}">${store.photo ? img(store.photo, `${store.name} cover photo`) : html`<span>${icon('image')}<small>Add a cover photo so customers recognise your store</small></span>`}</div>
+    <div class="store-cover-body">
+      <div><strong>${store.name}</strong><small class="muted block">${store.categoryLabel} · ${store.area}</small>${store.description ? html`<p class="store-about">${store.description}</p>` : ''}</div>
+      <a class="btn btn-primary btn-sm" href="#/vendor/store/edit" data-testid="edit-store">${icon('pencil')} Edit store & cover</a>
+    </div>
+  </section>
+  <section class="card store-row"><div><strong>Store status</strong><p class="muted">${store.suspended ? 'Suspended by HatidKo.' : store.isOpen ? 'Open: customers can order now.' : 'Closed: ordering is paused.'}</p></div>${store.suspended ? html`<span class="pill pill-bad">Suspended</span>` : storeSwitch(store)}</section>
   ${storeLocationCard(store, addressLine)}
-  <section class="card">${summaryRows([['Store', store.name], ['Store ID', store.id], ['Category', store.categoryLabel], ['Area', store.area], ['Products', String(productCount)], ['Delivery fee', peso(store.deliveryFee)], ['Prep + delivery', `${store.etaMin}–${store.etaMin + 10} min`], ['Rating', `${store.rating} ★ (${store.reviews} reviews)`], ['Hours (demo)', 'Daily 8:00 AM – 9:00 PM']])}</section>
-  <section class="card profile-card"><span class="avatar lg">${acc.firstName[0]}</span><div><strong>${acc.firstName} ${acc.lastName}</strong><small class="muted block">${acc.contact}</small><small class="muted block">Store manager · Demo account</small></div></section>
+  <section class="card">${summaryRows([['Store', store.name], ['Store ID', store.id], ['Category', store.categoryLabel], ['Area', store.area], ['Phone', store.phone || 'Not set'], ['Products', String(productCount)], ['Delivery', 'Paid by the customer · set by HatidKo by distance'], ['Prep + delivery', `${store.etaMin}–${store.etaMin + 10} min`], ['Rating', store.reviews ? `${store.rating} ★ (${store.reviews} reviews)` : 'New store · no reviews yet'], ['Hours (demo)', 'Daily 8:00 AM – 9:00 PM']])}</section>
+  <section class="card my-stores" data-testid="my-stores"><h2 class="card-title">Your stores</h2><div data-my-stores><p class="muted">Loading your stores…</p></div></section>
+  <section class="card profile-card"><span class="avatar lg">${acc.firstName[0]}</span><div><strong>${acc.firstName} ${acc.lastName}</strong><small class="muted block">${acc.contact}</small><small class="muted block">${acc.roleLabel || 'Store owner'}</small></div></section>
   <ul class="svc-list">
     <li><a class="svc" href="#/market/store/${store.id}"><span class="svc-ico">${icon('eye')}</span><span><strong>View storefront</strong><small>See your store as customers do</small></span>${icon('chev')}</a></li>
     <li><a class="svc" href="simulator.html" target="_top"><span class="svc-ico">${icon('monitor')}</span><span><strong>Open simulator</strong><small>Customer, vendor and driver side by side</small></span>${icon('chev')}</a></li>
@@ -264,3 +273,101 @@ export function vendorStoreView({ store, acc, productCount, addressLine }) {
 }
 
 export { statusLabel };
+
+/** Shown to the vendor while an admin has suspended the store. */
+export function suspendedAlert(store) {
+  return html`<div class="alert alert-error" role="status" data-testid="store-suspended">${icon('alert')}<div><strong>HatidKo suspended this store.</strong> ${store.suspendReason || ''} Customers cannot see or order from it. Contact HatidKo support to reopen.</div></div>`;
+}
+
+/** Steps left before a store can open (shown on Dashboard and Store profile). */
+export function setupChecklist(blockers) {
+  return html`<section class="card setup-list" data-testid="setup-checklist">
+    <h2 class="card-title">Get your store ready to open</h2>
+    <p class="hint">Customers can order once these are done and you switch the store to Open.</p>
+    <ol>${blockers.map((b) => html`<li><a href="${b.href}" data-testid="${`setup-${b.key}`}">${icon(b.key === 'location' ? 'pin' : 'plus')} ${b.label}</a></li>`)}</ol>
+  </section>`;
+}
+
+/** The vendor's stores with a switch, plus "Add another store". */
+export function myStoresList({ stores, current, max }) {
+  return html`<ul class="my-store-list">${stores.map((s) => html`<li class="${s.id === current ? 'is-current' : ''}" data-testid="${`my-store-${s.id}`}">
+      <span><strong>${s.name}</strong><small class="muted block">${s.id} · ${s.type === 'food' ? 'Food' : 'Items'} · ${s.products} product${s.products === 1 ? '' : 's'} · ${s.isOpen ? 'Open' : 'Closed'}</small></span>
+      ${s.id === current ? html`<span class="pill pill-ok">Managing</span>` : html`<button type="button" class="btn btn-soft btn-sm" data-action="switch-store" data-id="${s.id}" data-testid="${`switch-${s.id}`}">Manage</button>`}
+    </li>`)}</ul>
+    ${stores.length < max ? html`<a class="btn btn-ghost btn-block" href="#/vendor/store/new" data-testid="add-store">${icon('plus')} Add another store</a>`
+      : html`<p class="hint">You manage the maximum of ${max} stores.</p>`}`;
+}
+
+/** Create a store: name, food or items, category and preparation time. */
+export function vendorNewStoreView({ values, categories, first, errors = {}, admin = null }) {
+  const err = (k) => html`<p class="err" ${errors[k] ? '' : raw('hidden')}>${errors[k] || ''}</p>`;
+  const ownerField = admin ? html`<div class="field ${errors.ownerId ? 'has-error' : ''}">
+        <label for="store-owner">Vendor account (optional)</label>
+        <select id="store-owner" name="ownerId" data-testid="store-owner-select"><option value="">No vendor yet: HatidKo manages it</option>
+          ${admin.vendors.map((v) => html`<option value="${v.id}" ${String(values.ownerId) === String(v.id) ? raw('selected') : ''} ${v.stores >= admin.max ? raw('disabled') : ''}>${v.name} · ${v.contact || 'no contact'} · ${v.stores >= admin.max ? 'at the limit' : `${v.stores} of ${admin.max} stores`}${v.status !== 'active' ? ' · suspended' : ''}</option>`)}</select>
+        <p class="hint">The vendor can then open the store, take orders and edit it from their app. You can leave this empty and assign one later.</p>
+        ${err('ownerId')}
+      </div>` : '';
+  if (admin) {
+    return html`${pageHead('New store', { back: '#/admin/stores', sub: 'Create a Marketplace store for a vendor or for HatidKo' })}
+  <form class="prod-form" id="store-form" novalidate data-testid="new-store-form">
+    <div class="form-alert" aria-live="assertive"></div>
+    ${alertBoxInfo('The store starts closed. After creating it, set its location and add products: then it can open.')}
+    ${storeFormFields(values, categories, err, errors, ownerField)}
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary btn-block" data-testid="create-store">${icon('check')} Create store</button>
+      <a class="btn btn-ghost btn-block" href="#/admin/stores">Cancel</a>
+    </div>
+  </form>`;
+  }
+  return html`${pageHead(first ? 'Create your store' : 'Add a store', { back: first ? '' : '#/vendor/store' })}
+  ${first ? alertBoxInfo('Welcome to HatidKo! Set up your first store. It starts closed, so you can add a location and products before customers see it open.') : ''}
+  <form class="prod-form" id="store-form" novalidate data-testid="new-store-form">
+    <div class="form-alert" aria-live="assertive"></div>
+    ${storeFormFields(values, categories, err, errors, '')}
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary btn-block" data-testid="create-store">${icon('check')} Create store</button>
+      ${first ? '' : html`<a class="btn btn-ghost btn-block" href="#/vendor/store">Cancel</a>`}
+    </div>
+  </form>`;
+}
+
+function storeFormFields(values, categories, err, errors, extra) {
+  const typeOpt = (v, label, ico, hint) => html`<label class="cat-opt type-opt">
+      <input type="radio" name="type" value="${v}" ${values.type === v ? raw('checked') : ''} data-testid="${`store-type-${v}`}">
+      <span>${icon(ico)}<strong>${label}</strong><small>${hint}</small></span>
+    </label>`;
+  return html`<section class="card stack">
+      <div class="field ${errors.name ? 'has-error' : ''}">
+        <label for="store-name">Store name<span class="req" aria-hidden="true"> *</span></label>
+        <input id="store-name" name="name" type="text" value="${values.name}" maxlength="60" placeholder="e.g. Aling Nena's Carinderia" data-testid="store-name" autocomplete="organization">
+        <p class="hint">This is what customers see in the Marketplace. Add your area if you have branches.</p>
+        ${err('name')}
+      </div>
+      <fieldset class="field cat-field ${errors.type ? 'has-error' : ''}">
+        <legend>What do you sell?<span class="req" aria-hidden="true"> *</span></legend>
+        <div class="cat-grid type-grid" data-testid="store-type">
+          ${typeOpt('food', 'Food', 'bowl', 'Meals, snacks, drinks')}
+          ${typeOpt('item', 'Items', 'bag', 'Goods, groceries, gadgets')}
+        </div>
+        ${err('type')}
+      </fieldset>
+      <fieldset class="field cat-field ${errors.category ? 'has-error' : ''}" data-cat-field>
+        <legend>Store category<span class="req" aria-hidden="true"> *</span></legend>
+        ${values.type ? html`<div class="cat-grid" data-testid="store-category">${categories.map((c) => html`<label class="cat-opt">
+            <input type="radio" name="category" value="${c.key}" ${c.key === values.category ? raw('checked') : ''} data-testid="${`store-cat-${c.key}`}">
+            <span>${icon(c.icon)}${c.label}</span>
+          </label>`)}</div>` : html`<p class="hint">Choose Food or Items first.</p>`}
+        ${err('category')}
+      </fieldset>
+      <div class="field ${errors.etaMin ? 'has-error' : ''}">
+        <label for="store-eta">Usual preparation time</label>
+        <select id="store-eta" name="etaMin" data-testid="store-eta">${[10, 15, 20, 30, 45, 60].map((m) => html`<option value="${m}" ${String(values.etaMin) === String(m) ? raw('selected') : ''}>${m} minutes</option>`)}</select>
+        <p class="hint">Customers see this as the waiting time. You can set it per order when you accept.</p>
+        ${err('etaMin')}
+      </div>
+      ${extra}
+    </section>`;
+}
+
+const alertBoxInfo = (text) => html`<div class="alert alert-info" role="status">${icon('info')}<div>${text}</div></div>`;

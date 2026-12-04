@@ -3,9 +3,9 @@ import { go } from '../core/router.js';
 import { peso } from '../core/format.js';
 import { PABILI, pabiliCharges } from '../models/pricing.js';
 import { isSignedIn } from '../models/session.js';
-import { pabiliFormView, pabiliReviewView, itemRow } from '../views/pabili.js';
+import { pabiliFormView, pabiliReviewView, pabiliFareCard, itemRow } from '../views/pabili.js';
 import { readForm, showErrors, toast, setLoading } from './ui.js';
-import { routeErrors, confirmBooking } from './booking-shared.js';
+import { routeErrors, confirmBooking, watchFares } from './booking-shared.js';
 import { wireTripMap, previewTrip } from './trip-map.js';
 
 const blank = () => ({ items: [{ name: '', qty: 1 }], store: '', pickup: '', dropoff: '', pickupLL: null, dropoffLL: null, route: null, budget: '', notes: '', payment: 'cash' });
@@ -78,6 +78,7 @@ function review(root) {
   const route = draft.route;
   root.innerHTML = pabiliReviewView(draft, route, isSignedIn());
   const stop = previewTrip(root, draft, 'pabili');
+  const stopFares = watchFares(root, () => pabiliFareCard(draft, route));
   $('[data-action=confirm]', root).addEventListener('click', () => {
     const c = pabiliCharges(route.km, draft.budget);
     confirmBooking({
@@ -86,7 +87,7 @@ function review(root) {
       onDone: () => { draft = blank(); },
     });
   });
-  return () => { stop.then((f) => f()); };
+  return () => { stopFares(); stop.then((f) => f()); };
 }
 
 export const resetPabiliDraft = () => { draft = blank(); };

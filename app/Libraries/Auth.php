@@ -82,8 +82,9 @@ class Auth
 
         $store = null;
         if ($role === 'vendor') {
-            $store = $this->resolveStore((int) $user['id'], $storeId);
-            if (! $store) {
+            // A new vendor may have no store yet: they create one after signing in.
+            $store = $this->resolveStore((int) $user['id'], $storeId ?: null);
+            if ($storeId && ! $store) {
                 return [null, 'This account does not manage that store.'];
             }
         }
@@ -97,6 +98,24 @@ class Auth
         $session = session();
         $session->regenerate(true);
         $session->set(['hatidko_uid' => $actor->userId, 'hatidko_store' => $actor->storeId]);
+    }
+
+    /**
+     * Switch the signed-in vendor to another of their stores (session or demo token).
+     * Returns the updated actor, or null if the store is not theirs.
+     */
+    public function useStore(Actor $a, string $storeId, string $demoToken = ''): ?Actor
+    {
+        if (! $a->is('vendor') || ! $this->resolveStore($a->userId, $storeId)) {
+            return null;
+        }
+        if ($a->via === 'demo' && $demoToken !== '') {
+            $this->db->table('demo_actor_tokens')->where('token_hash', hash('sha256', $demoToken))->update(['store_id' => $storeId]);
+        } else {
+            session()->set('hatidko_store', $storeId);
+        }
+
+        return $this->loadActor($a->userId, $storeId, $a->via, $a->key);
     }
 
     public function endSession(): void
@@ -117,8 +136,8 @@ class Auth
         }
         $store = null;
         if ($user['role'] === 'vendor') {
-            $store = $this->resolveStore($userId, $storeId);
-            if (! $store) {
+            $store = $this->resolveStore($userId, $storeId ?: null);
+            if ($storeId && ! $store) {
                 return null;
             }
         }
@@ -192,10 +211,8 @@ class Auth
             return null;
         }
         if ($u['role'] === 'vendor') {
-            $storeId = $this->resolveStore($userId, $storeId);
-            if (! $storeId) {
-                return null;
-            }
+            // The chosen store if still assigned, else the first one; null until the vendor creates a store.
+            $storeId = ($storeId ? $this->resolveStore($userId, $storeId) : null) ?? $this->resolveStore($userId, null);
         } else {
             $storeId = null;
         }

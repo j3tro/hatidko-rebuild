@@ -40,15 +40,18 @@ export function signInView({ next, notice, contact = '' }) {
     </form>
     <p class="auth-switch">New to HatidKo? <a href="${href('/signup', { next })}">Create an account</a></p>
     <p class="auth-switch partner-links">Partner apps: <a href="#/driver/signin" data-testid="to-driver">Driver</a> · <a href="#/vendor/signin" data-testid="to-vendor">Vendor</a></p>
+    <p class="auth-switch admin-link"><a href="#/admin/signin" data-testid="to-admin">Sign in as admin</a></p>
   </section>`;
 }
 
-export function signUpView({ next }) {
-  return html`<section class="auth">
+export function signUpView({ next, app = 'customer' }) {
+  const vendor = app === 'vendor';
+  return html`<section class="auth ${vendor ? 'partner-auth app-vendor' : ''}">
     <div class="auth-hero">
       <img src="assets/brand/hatidko-brand.webp" alt="HatidKo logo" width="88" height="88">
-      <h1>Create your account</h1>
-      <p>One HatidKo account for rides, Pabili, Padala and the marketplace.</p>
+      ${vendor ? html`<span class="role-badge role-vendor">Vendor app</span>` : ''}
+      <h1>${vendor ? 'Open your store on HatidKo' : 'Create your account'}</h1>
+      <p>${vendor ? 'Create a vendor account, then set up your store: name, category, location and products.' : 'One HatidKo account for rides, Pabili, Padala and the marketplace.'}</p>
     </div>
     <form class="card form" id="signup-form" novalidate data-testid="signup-form">
       <div class="form-alert" aria-live="assertive"></div>
@@ -63,9 +66,9 @@ export function signUpView({ next }) {
         <label class="check"><input type="checkbox" name="terms" id="terms" aria-describedby="terms-err"> I agree to the demo Terms and Privacy notice.</label>
         <p class="err" id="terms-err" hidden></p>
       </div>
-      <button class="btn btn-primary btn-block btn-lg" type="submit" data-testid="signup-submit">Create account</button>
+      <button class="btn btn-primary btn-block btn-lg" type="submit" data-testid="signup-submit">${vendor ? 'Create vendor account' : 'Create account'}</button>
     </form>
-    <p class="auth-switch">Already have an account? <a href="${href('/signin', { next })}">Sign in</a></p>
+    <p class="auth-switch">Already have an account? ${vendor ? html`<a href="#/vendor/signin" data-testid="to-vendor-signin">Vendor sign in</a>` : html`<a href="${href('/signin', { next })}">Sign in</a>`}</p>
   </section>`;
 }
 
@@ -90,8 +93,8 @@ export function partnerSignInView({ app, next, stores = [], drivers = [], vendor
         <p class="err" id="password-err" hidden></p>
       </div>
       ${isDriver ? '' : html`<div class="field"><label for="storeId">Demo store you manage</label>
-        <select id="storeId" name="storeId" data-testid="vendor-store">${stores.map((s) => html`<option value="${s.id}">${s.id} · ${s.name}</option>`)}</select>
-        <p class="hint">Prototype only: pick any of the 50 demo stores to manage.</p></div>`}
+        <select id="storeId" name="storeId" data-testid="vendor-store"><option value="">My store (the one I created)</option>${stores.map((s) => html`<option value="${s.id}">${s.id} · ${s.name}</option>`)}</select>
+        <p class="hint">Your own account: keep “My store”. Demo vendor account: pick any of the demo stores to manage.</p></div>`}
       ${demoOutcome('simulate', ['success', 'network'])}
       <button class="btn btn-primary btn-block btn-lg" type="submit" data-testid="partner-signin-submit">Sign In</button>
       ${isDriver
@@ -99,6 +102,7 @@ export function partnerSignInView({ app, next, stores = [], drivers = [], vendor
         : vendor ? html`<button class="btn btn-soft btn-block" type="button" data-action="use-demo" data-contact="${vendor.contact}" data-testid="use-demo-vendor">${icon('store')} Use demo vendor account</button>` : ''}
       ${(isDriver ? drivers[0] : vendor) ? html`<p class="demo-cred">Demo: <code>${isDriver ? drivers[0].contact : vendor.contact}</code> / <code>${isDriver ? drivers[0].password : vendor.password}</code></p>` : ''}
     </form>
+    ${isDriver ? '' : html`<p class="auth-switch">New to HatidKo? <a href="#/vendor/signup" data-testid="to-vendor-signup">Create a vendor account</a></p>`}
     <p class="auth-switch">${isDriver ? html`Selling food or items? <a href="#/vendor/signin">Vendor sign in</a>` : html`Driving for HatidKo? <a href="#/driver/signin">Driver sign in</a>`} · <a href="#/">Customer app</a></p>
   </section>`;
 }

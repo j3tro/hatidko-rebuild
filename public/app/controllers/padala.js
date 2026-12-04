@@ -1,20 +1,19 @@
 import { $ } from '../core/html.js';
+import { readImageFile } from '../core/image.js';
 import { go } from '../core/router.js';
-import { padalaCharges } from '../models/pricing.js';
+import { padalaCharges, padalaVehicles, PADALA } from '../models/pricing.js';
 import { isSignedIn, isMobile } from '../models/session.js';
 import { state } from '../core/store.js';
-import { padalaFormView, padalaReviewView } from '../views/padala.js';
+import { padalaFormView, padalaReviewView, padalaFareCard, parcelPhotoBox } from '../views/padala.js';
 import { readForm, showErrors, setLoading } from './ui.js';
-import { routeErrors, wireRadioCards, confirmBooking } from './booking-shared.js';
+import { routeErrors, wireRadioCards, confirmBooking, watchFares } from './booking-shared.js';
 import { wireTripMap, previewTrip } from './trip-map.js';
 
 const blank = () => ({
   pickup: '', dropoff: '', pickupLL: null, dropoffLL: null, route: null, senderName: '', senderPhone: '', recipientName: '', recipientPhone: '', recipientNotes: '',
-  description: '', size: 'small', weight: '', fragile: false, vehicle: 'motorcycle', payment: 'cash', photoName: '',
+  description: '', size: 'small', weight: '', fragile: false, vehicle: 'motorcycle', payment: 'cash', photoName: '', photoUrl: '',
 });
 let draft = blank();
-
-const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 export function mountPadala(root, { query }) {
   if (query.step === 'review' && draft.dropoff && draft.route) return review(root);
@@ -23,6 +22,7 @@ export function mountPadala(root, { query }) {
   const form = $('#padala-form', root);
   const trip = wireTripMap(root, draft, { service: 'padala', labels: { pickup: 'Pickup', dropoff: 'Delivery address' } });
   wireRadioCards(root);
+  wirePhoto(root);
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -39,22 +39,54 @@ export function mountPadala(root, { query }) {
     if (!d.description) errors.description = 'Please describe what you are sending.';
     const w = Number(d.weight);
     if (!(w > 0)) errors.weight = 'Please enter the package weight.';
-    else if (w > 20) errors.weight = 'Padala parcels can weigh up to 20 kg.';
-    const file = form.photo.files[0];
-    if (file && !PHOTO_TYPES.includes(file.type)) errors.photo = 'Package photo must be JPG, PNG, or WebP.';
-    else if (file && file.size > 5 * 1024 * 1024) errors.photo = 'Package photo must be 5 MB or smaller.';
+    else if (w > PADALA.maxKg) errors.weight = `Padala parcels can weigh up to ${PADALA.maxKg} kg.`;
+    if (!padalaVehicles().some((v) => v.code === d.vehicle)) errors.vehicle = 'Choose a vehicle for your parcel.';
     if (!showErrors(form, errors)) return;
-    Object.assign(draft, d, { weight: w, photoName: file ? file.name : '' });
-    delete draft.photo;
+    Object.assign(draft, d, { weight: w });
     go('/padala', { step: 'review' });
   });
   return trip.cleanup;
+}
+
+/** Parcel photo: choose a file or take one with the rear camera; kept in the draft. */
+function wirePhoto(root) {
+  const box = $('[data-photo-box]', root);
+  const errEl = $('#photo-err', root);
+  const draw = (busy) => { box.innerHTML = String(parcelPhotoBox(draft, { busy })); };
+  const showErr = (msg) => { errEl.textContent = msg || ''; errEl.hidden = !msg; };
+  root.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-action^=photo-]');
+    if (!t) return;
+    if (t.dataset.action === 'photo-file') $('#photo-file', root).click();
+    if (t.dataset.action === 'photo-camera') $('#photo-camera', root).click();
+    if (t.dataset.action === 'photo-remove') {
+      Object.assign(draft, { photoUrl: '', photoName: '' });
+      showErr('');
+      draw();
+    }
+  });
+  root.addEventListener('change', async (e) => {
+    if (e.target.id !== 'photo-file' && e.target.id !== 'photo-camera') return;
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    showErr('');
+    draw(true);
+    try {
+      draft.photoUrl = await readImageFile(file, { max: 1280, quality: 0.8 });
+      draft.photoName = e.target.id === 'photo-camera' ? 'Taken with camera' : file.name;
+    } catch (err) {
+      showErr(err.message);
+    }
+    draw();
+  });
 }
 
 function review(root) {
   const route = draft.route;
   root.innerHTML = padalaReviewView(draft, route, isSignedIn());
   const stop = previewTrip(root, draft, 'padala');
+  const stopFares = watchFares(root, () => padalaFareCard(draft, route));
   $('[data-action=confirm]', root).addEventListener('click', () => {
     const c = padalaCharges(draft.vehicle, route.km, draft.size, draft.weight, draft.fragile);
     confirmBooking({
@@ -67,7 +99,7 @@ function review(root) {
       onDone: () => { draft = blank(); },
     });
   });
-  return () => { stop.then((f) => f()); };
+  return () => { stopFares(); stop.then((f) => f()); };
 }
 
 export const resetPadalaDraft = () => { draft = blank(); };

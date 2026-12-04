@@ -4,6 +4,7 @@ namespace App\Controllers\Api;
 
 use App\Libraries\Catalog;
 use App\Libraries\Pricing;
+use App\Libraries\Reviews;
 use CodeIgniter\HTTP\ResponseInterface;
 
 /** Public marketplace catalog (browsing is public; checkout needs an account). */
@@ -53,6 +54,18 @@ class CatalogController extends ApiController
         return $this->ok(['products' => $list, 'count' => count($list)]);
     }
 
+    /** GET products/:id/reviews: visible reviews, newest first, with the star breakdown. */
+    public function reviews(string $id): ResponseInterface
+    {
+        $p = $this->db->table('products')->select('id, rating, rating_count')->where(['id' => $id, 'is_deleted' => 0])->get()->getRow();
+        if (! $p) {
+            return $this->error('Product not found.', 404);
+        }
+        $r = new Reviews($this->db);
+
+        return $this->ok(['rating' => (float) $p->rating, 'count' => (int) $p->rating_count, 'breakdown' => $r->breakdown('product', $id), 'reviews' => $r->list('product', $id)]);
+    }
+
     public function product(string $id): ResponseInterface
     {
         foreach ((new Catalog($this->db))->full()['products'] as $p) {
@@ -81,7 +94,8 @@ class CatalogController extends ApiController
         $in    = $this->input();
         $route = Pricing::simulateRoute((string) ($in['pickup'] ?? ''), (string) ($in['dropoff'] ?? ''));
         $out   = ['route' => $route];
-        $out['ride']   = array_map(static fn ($v) => Pricing::rideFare($v, $route['km'])['total'], array_combine(array_keys(Pricing::VEHICLES), array_keys(Pricing::VEHICLES)));
+        $rideCodes     = Pricing::vehiclesFor('ride');
+        $out['ride']   = array_map(static fn ($v) => Pricing::rideFare($v, $route['km'])['total'], array_combine($rideCodes, $rideCodes));
         $out['pabili'] = Pricing::pabiliCharges($route['km'], (float) ($in['budget'] ?? 0));
         $out['padala'] = Pricing::padalaCharges((string) ($in['vehicle'] ?? 'motorcycle'), $route['km'], (string) ($in['size'] ?? 'small'), (float) ($in['weight'] ?? 0), ! empty($in['fragile']));
 

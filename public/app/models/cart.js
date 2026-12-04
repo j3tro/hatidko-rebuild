@@ -7,6 +7,7 @@ import { state, update, subscribe } from '../core/store.js';
 import { api, request } from '../core/api.js';
 import { upsertBooking } from '../core/sync.js';
 import { getProduct, getStore } from './catalog.js';
+import { MARKET } from './pricing.js';
 
 export const MAX_QTY = 20;
 
@@ -95,17 +96,25 @@ export function cartSummary() {
   });
   const list = [...groups.values()];
   const subtotal = list.reduce((n, g) => n + g.subtotal, 0);
-  const delivery = list.reduce((n, g) => n + g.store.deliveryFee, 0);
-  const service = list.length ? 15 : 0;
+  // Delivery is priced by distance from each store to the customer's pin: quoted at checkout (quoteCheckout).
+  const service = list.length ? MARKET.serviceFee : 0; // admin-set Marketplace service fee
   // Vendors can mark items sold out or close their store while items sit in a cart.
   const blocked = list.flatMap((g) => g.lines.filter((l) => l.blocked).map((l) => ({ name: l.product.name, reason: g.store.isOpen ? 'sold out' : 'store closed' })));
-  return { groups: list, subtotal, delivery, service, total: subtotal + delivery + service, count: cartCount(), blocked };
+  return { groups: list, subtotal, delivery: null, service, total: subtotal + service, count: cartCount(), blocked };
 }
 
 /**
  * Checkout on the server: one order per store, prices and availability re-read
  * from the database. Resolves { ok, orders, error, fields, blocked }.
  */
+/**
+ * Delivery quote for the current cart and address: per store { storeId, name, km, delivery, surge,
+ * serviceFee } plus { subtotal, delivery, service, total }. Resolves { ok, quote, error, fields }.
+ */
+export async function quoteCheckout(form) {
+  return api.post('checkout/quote', { lines: state.cart.map(({ id, qty }) => ({ id, qty })), form });
+}
+
 export async function checkout(form) {
   const res = await api.post('checkout', { lines: state.cart.map(({ id, qty }) => ({ id, qty })), form });
   if (res.ok) {

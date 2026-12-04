@@ -3,7 +3,7 @@ import { html } from '../core/html.js';
 import { state, update, resetDemo, subscribe } from '../core/store.js';
 import { api } from '../core/api.js';
 import { go } from '../core/router.js';
-import { catalog, getStore } from '../models/catalog.js';
+import { getStore, featuredStores, featuredProducts, popularProducts, newProducts } from '../models/catalog.js';
 import { qtyOf } from '../models/cart.js';
 import { statusLabel, SERVICE_NAMES, myBookings } from '../models/bookings.js';
 import { isSignedIn, DEMO_MODE } from '../models/session.js';
@@ -17,10 +17,9 @@ import { wirePlaceInput, pickLocation, forgetSavedPlaces } from './map-picker.js
 import { lastPosition } from '../core/places.js';
 
 export function mountHome(root) {
-  const featured = catalog.stores.filter((s) => s.isOpen).filter((_, i) => i % 5 === 0).slice(0, 8);
-  const popular = [...catalog.products].filter((p) => p.available).sort((a, b) => b.sold - a.sold).slice(0, 8);
   root.innerHTML = homeView({
-    session: isSignedIn() ? state.session : null, recent: myBookings().slice(0, 3), stores: featured, products: popular, getStore, qtyOf,
+    session: isSignedIn() ? state.session : null, recent: myBookings().slice(0, 3), stores: featuredStores(null, 8),
+    featured: featuredProducts(8), products: popularProducts(8), fresh: newProducts(8), getStore, qtyOf,
   });
   wireAddButtons(root);
 }

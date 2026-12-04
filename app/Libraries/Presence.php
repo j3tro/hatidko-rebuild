@@ -71,7 +71,8 @@ class Presence
     /** Store IDs that have a vendor app open. */
     public function liveStores(): array
     {
-        return array_column($this->db->table('presence')->distinct()->select('store_id')->where('role', 'vendor')
+        // A vendor who has not created a store yet is online without one.
+        return array_column($this->db->table('presence')->distinct()->select('store_id')->where('role', 'vendor')->where('store_id IS NOT NULL')
             ->where('last_seen_ms >=', now_ms() - $this->ttl)->get()->getResultArray(), 'store_id');
     }
 

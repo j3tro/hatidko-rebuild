@@ -35,9 +35,9 @@ const driverInfo = (id) => drivers.find((d) => d.driverId === id) || { driverId:
 const driverLabel = (id) => { const d = driverInfo(id); return `${d.name} · ${VEHICLE[d.vehicle] || d.vehicle}`; };
 
 function frameSrc(kind, id, { online = false } = {}) {
-  if (kind === 'customer') return 'index.html?demo=customer&pane=sim-customer#/';
-  if (kind === 'vendor') return `index.html?demo=vendor&store=${encodeURIComponent(id)}&pane=sim-vendor-${encodeURIComponent(id)}#/vendor`;
-  return `index.html?demo=driver&driver=${encodeURIComponent(id)}&pane=sim-driver-${encodeURIComponent(id)}${online ? '&online=1' : ''}#/driver`;
+  if (kind === 'customer') return './?demo=customer&pane=sim-customer#/';
+  if (kind === 'vendor') return `./?demo=vendor&store=${encodeURIComponent(id)}&pane=sim-vendor-${encodeURIComponent(id)}#/vendor`;
+  return `./?demo=driver&driver=${encodeURIComponent(id)}&pane=sim-driver-${encodeURIComponent(id)}${online ? '&online=1' : ''}#/driver`;
 }
 
 function phoneHtml(kind, id, opts) {

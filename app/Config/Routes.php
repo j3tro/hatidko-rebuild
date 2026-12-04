@@ -26,6 +26,7 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api', 'filter' => 'api
     $r->get('catalog', 'CatalogController::index');
     $r->get('catalog/changes', 'CatalogController::changes');
     $r->get('products', 'CatalogController::products');
+    $r->get('products/(:segment)/reviews', 'CatalogController::reviews/$1');
     $r->get('products/(:segment)', 'CatalogController::product/$1');
     $r->get('stores/(:segment)', 'CatalogController::store/$1');
     $r->post('quote', 'CatalogController::quote');
@@ -41,6 +42,7 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api', 'filter' => 'api
     // Chat and voice calls (LiveKit) between a booking's customer, rider and store
     $r->get('comms/(:segment)/messages', 'CommsController::messages/$1');
     $r->post('comms/(:segment)/messages', 'CommsController::send/$1');
+    $r->get('comms/(:segment)/photos/(:num)', 'CommsController::photo/$1/$2');
     $r->post('comms/(:segment)/calls', 'CommsController::call/$1');
     $r->post('comms/calls/(:num)/answer', 'CommsController::answer/$1');
     $r->post('comms/calls/(:num)/hangup', 'CommsController::hangup/$1');
@@ -53,8 +55,10 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api', 'filter' => 'api
     $r->post('bookings/(:segment)/cancel', 'CustomerController::cancel/$1');
     $r->post('bookings/(:segment)/retry', 'CustomerController::retry/$1');
     $r->post('bookings/(:segment)/rate', 'CustomerController::rate/$1');
+    $r->post('bookings/(:segment)/reviews', 'CustomerController::reviews/$1');
     $r->post('bookings/(:segment)/skip', 'CustomerController::skip/$1');
     $r->post('checkout', 'CustomerController::checkout');
+    $r->post('checkout/quote', 'CustomerController::checkoutQuote');
     $r->get('cart', 'CustomerController::cart');
     $r->put('cart', 'CustomerController::saveCart');
     $r->get('wallet', 'CustomerController::wallet');
@@ -78,11 +82,14 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api', 'filter' => 'api
     // Vendor (scoped to the vendor's assigned store)
     $r->get('vendor/orders', 'VendorController::orders');
     $r->get('vendor/stores', 'VendorController::stores');
+    $r->post('vendor/stores', 'VendorController::createStore');
+    $r->post('vendor/stores/switch', 'VendorController::switchStore');
     $r->post('vendor/orders/(:segment)/accept', 'VendorController::accept/$1');
     $r->post('vendor/orders/(:segment)/reject', 'VendorController::reject/$1');
     $r->post('vendor/orders/(:segment)/preparing', 'VendorController::preparing/$1');
     $r->post('vendor/orders/(:segment)/ready', 'VendorController::ready/$1');
     $r->post('vendor/store/open', 'VendorController::storeOpen');
+    $r->put('vendor/store', 'VendorController::updateStore');
     $r->get('vendor/store/location', 'VendorController::storeLocation');
     $r->put('vendor/store/location', 'VendorController::saveStoreLocation');
     $r->post('vendor/products', 'VendorController::createProduct');
@@ -110,6 +117,36 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api', 'filter' => 'api
     $r->get('admin/settings', 'AdminController::settings');
     $r->put('admin/settings', 'AdminController::saveSettings');
     $r->get('admin/audit', 'AdminController::audit');
+    $r->get('admin/pricing', 'AdminController::pricing');
+    $r->put('admin/pricing', 'AdminController::savePricing');
+    $r->get('admin/map', 'AdminController::map');
+    $r->post('admin/map/zones', 'AdminController::saveZone');
+    $r->put('admin/map/zones/(:num)', 'AdminController::saveZone/$1');
+    $r->delete('admin/map/zones/(:num)', 'AdminController::deleteZone/$1');
+    $r->post('admin/map/places', 'AdminController::savePlace');
+    $r->put('admin/map/places/(:num)', 'AdminController::savePlace/$1');
+    $r->delete('admin/map/places/(:num)', 'AdminController::deletePlace/$1');
+    $r->get('admin/products', 'AdminController::products');
+    $r->post('admin/products/recalculate', 'AdminController::recalculate');
+    $r->get('admin/products/(:segment)', 'AdminController::product1/$1');
+    $r->put('admin/products/(:segment)/badges', 'AdminController::productBadges/$1');
+    $r->put('admin/badge-rules', 'AdminController::badgeRules');
+    $r->get('admin/reviews', 'AdminController::reviews');
+    $r->put('admin/reviews/(:num)', 'AdminController::moderateReview/$1');
+    $r->delete('admin/reviews/(:num)', 'AdminController::deleteReview/$1');
+    $r->post('admin/stores/(:segment)/featured', 'AdminController::storeFeatured/$1');
+    $r->get('admin/stores', 'AdminController::stores');
+    $r->post('admin/stores', 'AdminController::createStore');
+    $r->get('admin/vendor-options', 'AdminController::vendorOptions');
+    $r->get('admin/insights', 'AdminController::insights');
+    $r->get('admin/stores/(:segment)', 'AdminController::store/$1');
+    $r->put('admin/stores/(:segment)', 'AdminController::updateStore/$1');
+    $r->delete('admin/stores/(:segment)', 'AdminController::deleteStore/$1');
+    $r->post('admin/stores/(:segment)/open', 'AdminController::storeOpen/$1');
+    $r->put('admin/stores/(:segment)/location', 'AdminController::storeLocation/$1');
+    $r->post('admin/stores/(:segment)/products', 'AdminController::createProduct/$1');
+    $r->post('admin/stores/(:segment)/products/(:segment)', 'AdminController::product/$1/$2');
+    $r->delete('admin/stores/(:segment)/products/(:segment)', 'AdminController::deleteProduct/$1/$2');
 
     // Simulator (demo mode only)
     $r->get('sim/board', 'SimController::board');

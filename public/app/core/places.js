@@ -7,15 +7,20 @@ import { distance } from './geo.js';
 /* ---------- search ---------- */
 const searchCache = new Map();
 
-/** Places matching `q` (saved places, stores, landmarks, then OSM). Never rejects. */
-export async function searchPlaces(q, near = null) {
-  const key = `${q.trim().toLowerCase()}|${near ? near.map((n) => n.toFixed(2)).join(',') : ''}`;
+/**
+ * Places matching `q` inside the service areas (saved places, stores, landmarks,
+ * then the online map). `local: true` skips the online map and answers at once.
+ * Never rejects.
+ */
+export async function searchPlaces(q, near = null, { local = false } = {}) {
+  const key = `${local ? 'L' : 'F'}|${q.trim().toLowerCase()}|${near ? near.map((n) => n.toFixed(2)).join(',') : ''}`;
   if (searchCache.has(key)) return searchCache.get(key);
   const qs = new URLSearchParams({ q: q.trim() });
   if (near) { qs.set('lat', near[0]); qs.set('lng', near[1]); }
+  if (local) qs.set('local', '1');
   const res = await api.get(`maps/search?${qs}`);
   const out = res.ok ? res.places : [];
-  if (res.ok) searchCache.set(key, out);
+  if (res.ok) { searchCache.set(key, out); if (searchCache.size > 120) searchCache.delete(searchCache.keys().next().value); }
   return res.ok ? out : { error: res.error || 'Search is unavailable right now.' };
 }
 

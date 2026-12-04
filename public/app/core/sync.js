@@ -4,6 +4,7 @@
 // signed-in actor may see; this module copies it into the store.
 import { api } from './api.js';
 import { state, update } from './store.js';
+import { applyRates, pricingRev } from '../models/pricing.js';
 
 const POLL_MS = 2000;
 const listeners = { catalog: new Set() };
@@ -25,6 +26,7 @@ export function applySync(p) {
     s.hints = p.hints || {};
     s.presence = p.presence || [];
     if (p.sim) s.sim = p.sim;
+    if (p.pricing) { applyRates(p.pricing); s.pricingRev = String(p.pricing.rev); }
     if (p.wallet) s.wallet = p.wallet;
     s.comms = p.comms || { chat: {}, call: null };
     s.admin = p.admin || { pending: { wallet: 0, credit: 0 } };
@@ -40,7 +42,7 @@ export function applySync(p) {
 /** Poll now (coalesces concurrent calls). Resolves with the payload. */
 export function syncNow() {
   if (inflight) return inflight;
-  inflight = api.get(`sync?catalogSince=${catalogRev}`).then((p) => {
+  inflight = api.get(`sync?catalogSince=${catalogRev}&pricingRev=${encodeURIComponent(pricingRev())}`).then((p) => {
     if (p.ok) applySync(p);
     else if (p.network && !state.offline) update((s) => { s.offline = true; });
     return p;

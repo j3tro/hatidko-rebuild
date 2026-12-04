@@ -4,7 +4,7 @@
 // merchant/store/toggle-open, merchant/products/(:id)/update, merchant orders.
 import { state, update } from '../core/store.js';
 import { api } from '../core/api.js';
-import { setCatalogRev } from '../core/sync.js';
+import { setCatalogRev, syncNow } from '../core/sync.js';
 import { applyCatalogChanges, getStore, storeProducts, catalog } from './catalog.js';
 
 async function commit(path, body, method = 'post') {
@@ -17,9 +17,44 @@ async function commit(path, body, method = 'post') {
   return res;
 }
 
+/* ---------- the vendor's own stores ---------- */
+/** Stores this vendor manages: { stores: [{ id, name, type, area, isOpen, hasLocation, products }], current }. */
+export const listMyStores = () => api.get('vendor/stores');
+/** Create a store (starts closed) and switch to it. Body: { name, type, category, etaMin }. */
+export async function createStore(body) {
+  const res = await api.post('vendor/stores', body);
+  if (res.ok) {
+    applyCatalogChanges({ stores: { [res.store.id]: res.store } });
+    update((s) => { if (res.session) s.session = res.session; s.catalogRev += 1; });
+    await syncNow();
+  }
+  return res;
+}
+/** Manage another of this vendor's stores. */
+export async function switchStore(storeId) {
+  const res = await api.post('vendor/stores/switch', { storeId });
+  if (res.ok) {
+    update((s) => { s.session = res.session; });
+    await syncNow();
+  }
+  return res;
+}
+/** What is still missing before a store can open (the server checks the same). */
+export const openBlockers = (store) => [
+  ...(store.lat == null ? [{ key: 'location', label: 'Set your store location', href: '#/vendor/store/location' }] : []),
+  ...(!(store.productIds || []).length ? [{ key: 'products', label: 'Add at least one product', href: '#/vendor/menu/new' }] : []),
+];
+export const MAX_STORES = 5;
+
 export const setStoreOpen = (storeId, isOpen) => commit('vendor/store/open', { open: Boolean(isOpen) });
 /** Save the vendor's own store pin + address (the server scopes it to the vendor's store). */
 export const saveStoreLocation = (body) => commit('vendor/store/location', body, 'put');
+/** Edit the current store's profile and cover (name, category, etaMin, description, phone, cover). */
+export async function updateMyStore(body) {
+  const res = await commit('vendor/store', body, 'put');
+  if (res.ok && res.store) { applyCatalogChanges({ stores: { [res.store.id]: res.store } }); update((s) => { s.catalogRev += 1; }); }
+  return res;
+}
 /** One-line address for a store. */
 export const storeAddressLine = (s) => [s.address?.street, s.address?.barangay, s.address?.city, s.address?.province].filter(Boolean).join(', ') || s.area;
 export const setProductAvailable = (pid, available) => commit(`vendor/products/${encodeURIComponent(pid)}`, { available: Boolean(available) });

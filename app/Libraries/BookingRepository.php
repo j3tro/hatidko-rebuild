@@ -73,7 +73,9 @@ class BookingRepository
             }
         }
 
-        return array_map(function (array $r) use ($timeline, $lines, $drivers) {
+        $reviews = Reviews::forBookings($this->db, $ids);
+
+        return array_map(function (array $r) use ($timeline, $lines, $drivers, $reviews) {
             $details = json_decode($r['details'], true) ?: [];
             $driver  = $r['driver_id'] ? ($drivers[$r['driver_id']] ?? null) : ($r['bot_driver'] ? json_decode($r['bot_driver'], true) : null);
             $b       = $details + [
@@ -108,6 +110,9 @@ class BookingRepository
             if ($r['service'] === 'order') {
                 $b['lines'] = $lines[$r['id']] ?? [];
             }
+            if (isset($reviews[$r['id']])) {
+                $b['reviews'] = $reviews[$r['id']];
+            }
 
             return $b;
         }, $rows);
@@ -120,6 +125,7 @@ class BookingRepository
             'id' => $d['id'], 'name' => $d['first_name'] . ' ' . mb_substr($d['last_name'], 0, 1) . '.',
             'vehicle' => $d['vehicle'], 'model' => $d['model'], 'color' => $d['color'], 'plate' => $d['plate'],
             'lgu' => $d['lgu'], 'bot' => false,
+            'rating' => isset($d['rating']) && $d['rating'] !== null ? round((float) $d['rating'], 1) : null, 'ratingCount' => (int) ($d['rating_count'] ?? 0),
         ];
     }
 }

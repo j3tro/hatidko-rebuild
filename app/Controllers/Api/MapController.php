@@ -5,6 +5,7 @@ namespace App\Controllers\Api;
 use App\Libraries\GeocodingService;
 use App\Libraries\Geo;
 use App\Libraries\RoutingService;
+use App\Libraries\ServiceArea;
 use App\Libraries\Tracking;
 use CodeIgniter\HTTP\ResponseInterface;
 use Config\Map;
@@ -38,10 +39,10 @@ class MapController extends ApiController
             'offRouteMeters' => $m->offRouteMeters, 'arriveMeters' => $m->arriveMeters,
             'routing' => (new RoutingService($this->db))->baseUrl() !== '' ? ($m->routingUrl !== '' ? 'osrm' : 'osrm-demo') : 'estimate',
             'demo' => $this->cfg->demoMode,
-        ]]);
+        ] + ServiceArea::forClient($this->db)]);
     }
 
-    /** GET maps/search?q=&lat=&lng= */
+    /** GET maps/search?q=&lat=&lng=[&local=1] (local=1: saved places, stores and landmarks only, no online lookup) */
     public function search(): ResponseInterface
     {
         if ($r = $this->throttled('search', 90)) {
@@ -51,7 +52,9 @@ class MapController extends ApiController
         $near = Geo::point([$this->request->getGet('lat'), $this->request->getGet('lng')]);
         $uid  = $this->actor?->is('customer') ? $this->actor->userId : null;
 
-        return $this->ok(['places' => (new GeocodingService($this->db))->search($q, $near, $uid)]);
+        $local = (bool) $this->request->getGet('local');
+
+        return $this->ok(['places' => (new GeocodingService($this->db))->search($q, $near, $uid, 8, $local)]);
     }
 
     /** GET maps/reverse?lat=&lng= */

@@ -398,10 +398,10 @@ final class HatidkoApiTest extends CIUnitTestCase
         $this->assertSame(422, $bad['status']);
         $this->assertSame(['lat', 'city', 'postalCode'], array_keys($bad['fields']));
 
-        $ok = $this->api('put', 'vendor/store/location', $carmen, ['lat' => 14.6187, 'lng' => 121.0570, 'street' => '45 Aurora Blvd', 'barangay' => 'Socorro', 'city' => 'Quezon City', 'province' => 'Metro Manila', 'postalCode' => '1109']);
+        $ok = $this->api('put', 'vendor/store/location', $carmen, ['lat' => 11.1095, 'lng' => 125.0185, 'street' => '45 Rizal St', 'barangay' => 'Poblacion', 'city' => 'Tanauan', 'province' => 'Leyte', 'postalCode' => '6502']);
         $this->assertTrue($ok['ok'] ?? false, json_encode($ok));
         $row = $this->db->table('stores')->where('id', 'S001')->get()->getRow();
-        $this->assertEqualsWithDelta(14.6187, (float) $row->lat, 1e-6);
+        $this->assertEqualsWithDelta(11.1095, (float) $row->lat, 1e-6);
         $this->assertNotNull($row->location_updated_at);
 
         // Customers see the confirmed pin; other stores are untouched.
@@ -481,6 +481,58 @@ final class HatidkoApiTest extends CIUnitTestCase
         $this->db->table('bookings')->where('id', $id)->update(['status' => 'completed']);
         $this->assertSame(409, $this->api('post', "comms/{$id}/messages", $juan, ['body' => 'Thanks'])['status']);
         $this->assertCount(2, $this->api('get', "comms/{$id}/messages", $juan)['messages']);
+    }
+
+    public function testChatPhotosArePrivateToTheBookingParties(): void
+    {
+        // A real 1×1 PNG.
+        $png   = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+        $juan  = $this->token('customer');
+        $pedro = $this->token('driver', 'D001');
+        $this->online($pedro);
+        $id = $this->bookRide($juan);
+        $this->assertSame(409, $this->api('post', "comms/{$id}/messages", $juan, ['photo' => $png])['status'], 'no chat before a rider accepts');
+        $this->assertTrue($this->api('post', "driver/jobs/{$id}/accept", $pedro)['ok']);
+
+        // Not an image, a fake type, or text pretending to be a PNG.
+        foreach (['hello', 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', 'data:image/png;base64,' . base64_encode(str_repeat('not a png ', 20))] as $bad) {
+            $this->assertSame(422, $this->api('post', "comms/{$id}/messages", $juan, ['photo' => $bad])['status']);
+        }
+
+        $sent = $this->api('post', "comms/{$id}/messages", $juan, ['body' => 'Dito po ako', 'photo' => $png]);
+        $this->assertTrue($sent['ok'], json_encode($sent));
+        $this->assertSame('photo', $sent['message']['kind']);
+        $this->assertTrue($sent['message']['photo']);
+        $mid = $sent['message']['id'];
+        $this->assertTrue($this->api('post', "comms/{$id}/messages", $pedro, ['photo' => $png])['ok'], 'a photo without a caption');
+
+        $thread = $this->api('get', "comms/{$id}/messages", $pedro);
+        $this->assertSame(['photo', 'photo'], array_column($thread['messages'], 'kind'));
+        $this->assertSame('Dito po ako', $thread['messages'][0]['body']);
+        $this->assertTrue($thread['messages'][0]['photo']);
+        $this->assertSame(1, $this->api('get', 'sync', $juan)['comms']['chat'][$id]['unread'], 'photos count as unread');
+
+        // The file is outside the web root and served only to the parties.
+        $file = $this->db->table('booking_messages')->where('id', $mid)->get()->getRow()->photo;
+        $this->assertFileExists(WRITEPATH . "uploads/chat/{$id}/{$file}");
+        $this->assertFileDoesNotExist(FCPATH . "uploads/chat/{$id}/{$file}");
+        $get = fn (string $t) => $this->withHeaders(['X-HatidKo' => '1', Auth::DEMO_HEADER => $t])->call('get', "api/v1/comms/{$id}/photos/{$mid}")->response();
+        $res = $get($pedro);
+        $this->assertSame(200, $res->getStatusCode());
+        $this->assertSame('image/png', $res->getHeaderLine('Content-Type'));
+        $this->assertStringStartsWith("\x89PNG", (string) $res->getBody());
+        $this->assertStringContainsString('private', $res->getHeaderLine('Cache-Control'));
+        $this->assertSame(200, $get($juan)->getStatusCode());
+        foreach ([$this->otherCustomer(), $this->token('driver', 'D005'), $this->token('vendor', null, 'S001')] as $t) {
+            $this->assertSame(404, $get($t)->getStatusCode());
+        }
+        $this->assertSame(401, $get('')->getStatusCode());
+        $this->assertSame(404, $this->api('get', "comms/{$id}/photos/999999", $juan)['status']);
+
+        // Text messages still need text.
+        $this->assertSame(422, $this->api('post', "comms/{$id}/messages", $juan, ['body' => ' '])['status']);
+        array_map('unlink', glob(WRITEPATH . "uploads/chat/{$id}/*") ?: []);
+        @rmdir(WRITEPATH . "uploads/chat/{$id}");
     }
 
     public function testCallLifecycleAndTokens(): void

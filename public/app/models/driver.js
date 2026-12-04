@@ -80,12 +80,16 @@ export function earnings() {
   const withdrawn = state.driver.payouts.reduce((n, p) => n + p.amount, 0);
   const all = sum(done, earn);
   const rated = done.filter((b) => b.rating);
+  // The server's average (customer reviews, minus any an admin hid) comes on the driver card of each job.
+  const card = done.map((b) => b.driver).filter((d) => d && !d.bot && d.ratingCount != null)[0];
+  const server = card ? { rating: card.ratingCount ? card.rating : null, ratedCount: card.ratingCount } : null;
   return {
     today: sum(today, earn), todayCount: today.length, week: sum(week, earn), weekCount: week.length, all, allCount: done.length,
     cash, online: sum(done.filter((b) => b.payment !== 'cash'), earn), days,
     // Same as the server: online jobs pay out the full fare; the service charge came out of credit.
     balance: Math.max(0, sum(done.filter((b) => b.payment !== 'cash'), (b) => earn(b) + (b.serviceCharge || 0)) - withdrawn),
-    rating: rated.length ? rated.reduce((n, b) => n + b.rating, 0) / rated.length : null, ratedCount: rated.length,
+    rating: server ? server.rating : (rated.length ? rated.reduce((n, b) => n + b.rating, 0) / rated.length : null),
+    ratedCount: server ? server.ratedCount : rated.length,
     list: done.slice().sort((a, b) => doneAt(b) - doneAt(a)),
   };
 }

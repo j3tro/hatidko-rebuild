@@ -16,6 +16,34 @@
 <link rel="stylesheet" href="styles/comms.css">
 <link rel="stylesheet" href="styles/admin.css">
 <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+<style>
+  /* Loading screen: part of the HTML, shown until the app draws its first page
+     (main.js calls window.hkBootDone()). Every rule is scoped to #boot. */
+  #boot { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: linear-gradient(#fff, #eef7ee); color: #147b44; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; transition: opacity .3s ease, visibility .3s; }
+  #boot.done { opacity: 0; visibility: hidden; }
+  #boot .boot-main { width: min(290px, 82vw); text-align: center; }
+  #boot .scene { height: 155px; position: relative; overflow: hidden; }
+  #boot .bike { width: 180px; position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); animation: hk-ride .35s ease-in-out infinite alternate; }
+  #boot .wheel { transform-origin: 40px 96px; animation: hk-spin .6s linear infinite; }
+  #boot .wheel.second { transform-origin: 142px 96px; }
+  #boot .road { position: absolute; bottom: 17px; left: 0; width: 200%; height: 3px; background: repeating-linear-gradient(90deg, #a4c4ae 0 24px, transparent 24px 40px); animation: hk-move .65s linear infinite; }
+  #boot .city { position: absolute; bottom: 20px; left: 0; width: 200%; height: 85px; opacity: .5; background: repeating-linear-gradient(90deg, #d8e9da 0 30px, transparent 30px 42px, #e3eee2 42px 70px, transparent 70px 90px); clip-path: polygon(0 45%, 10% 45%, 10% 20%, 20% 20%, 20% 50%, 30% 50%, 30% 5%, 40% 5%, 40% 35%, 50% 35%, 50% 45%, 60% 45%, 60% 20%, 70% 20%, 70% 50%, 80% 50%, 80% 5%, 90% 5%, 90% 35%, 100% 35%, 100% 100%, 0 100%); animation: hk-city 12s linear infinite; }
+  #boot .boot-title { font-size: 54px; line-height: 1.1; letter-spacing: -3px; margin: 0; font-weight: 850; color: #147b44; }
+  #boot .boot-title span { color: #f49b22; }
+  #boot p { margin: 8px 0 0; font-size: 12px; color: #648473; }
+  #boot .services { font-size: 10px; margin: 18px 0 30px; }
+  #boot .track { height: 5px; border-radius: 8px; background: #dbe9df; overflow: hidden; }
+  #boot .bar { height: 100%; width: 0; background: linear-gradient(90deg, #16874b, #ffac36); transition: width .2s linear; }
+  #boot .status { display: flex; justify-content: space-between; margin-top: 12px; font-size: 11px; color: #648473; }
+  #boot .boot-retry { margin-top: 20px; border: 1px solid #b5cebd; border-radius: 20px; background: transparent; color: inherit; padding: 8px 16px; font: inherit; font-size: 13px; cursor: pointer; }
+  #boot .boot-retry[hidden] { display: none; }
+  #boot footer { position: absolute; bottom: calc(25px + env(safe-area-inset-bottom, 0px)); left: 0; right: 0; text-align: center; font-size: 9px; letter-spacing: 2px; color: #769482; }
+  @keyframes hk-spin { to { transform: rotate(360deg); } }
+  @keyframes hk-move { to { transform: translateX(-40px); } }
+  @keyframes hk-city { to { transform: translateX(-50%); } }
+  @keyframes hk-ride { to { transform: translate(-50%, -2px); } }
+  @media (prefers-reduced-motion: reduce) { #boot, #boot * { animation: none !important; transition: none !important; } }
+</style>
 <script type="module" src="app/main.js"></script>
 </head>
 <body>
@@ -106,6 +134,41 @@
   </defs>
 </svg>
 
+<div id="boot" aria-busy="true">
+  <div class="boot-main">
+    <div class="scene" aria-hidden="true"><div class="city"></div><div class="road"></div>
+      <svg class="bike" viewBox="0 0 180 120" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#173c2c" stroke-width="6"><circle cx="40" cy="96" r="17"/><circle cx="142" cy="96" r="17"/></g><g stroke="#90a99b" stroke-width="2"><g class="wheel"><path d="M40 83V109M27 96H53M31 87L49 105M49 87L31 105"/></g><g class="wheel second"><path d="M142 83V109M129 96H155M133 87L151 105M151 87L133 105"/></g></g><path d="M40 93H92L124 48L142 96" stroke="#13864c" stroke-width="10"/><path d="M124 48L113 35H101" stroke="#173c2c" stroke-width="5"/><path d="M20 68H69L85 91H40Z" fill="#13864c"/><path d="M65 65H94" stroke="#173c2c" stroke-width="9"/><rect x="13" y="30" width="46" height="35" rx="6" fill="#ff9e26"/><path d="M36 30V42" stroke="#ffe1a8" stroke-width="4"/><path d="M28 48H43M35 43V53" stroke="white" stroke-width="2"/><path d="M119 48L134 50L139 62H124Z" fill="#ffb33f"/><path d="M0 76H13M4 86H18M0 64H8" stroke="#8dc6a4" stroke-width="3"/></svg>
+    </div>
+    <div class="boot-title">Hatid<span>Ko</span></div>
+    <p>Your everyday needs, on the way.</p>
+    <p class="services">Ride · Pabili · Marketplace · Padala</p>
+    <div class="track" role="progressbar" aria-label="Loading HatidKo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="bar"></div></div>
+    <div class="status"><span class="boot-msg" role="status">Starting HatidKo...</span><span class="boot-pct" aria-hidden="true">0%</span></div>
+    <button type="button" class="boot-retry" hidden onclick="location.reload()">↻ Taking long? Reload</button>
+  </div>
+  <footer aria-hidden="true">FAST. CONVENIENT. RELIABLE.</footer>
+</div>
+<script>
+  // Loading progress: creeps toward 90% while the app loads, then hkBootDone()
+  // (called by main.js after the first page is drawn) fills it and fades out.
+  (function () {
+    var el = document.getElementById('boot'), p = 0, shown = -1, done = false;
+    var bar = el.querySelector('.bar'), track = el.querySelector('.track'), pct = el.querySelector('.boot-pct'), msg = el.querySelector('.boot-msg');
+    function text(n) { return n < 25 ? 'Starting HatidKo...' : n < 50 ? 'Preparing your services...' : n < 75 ? 'Getting everything ready...' : n < 100 ? 'Almost there...' : 'Ready to go!'; }
+    function draw() {
+      var n = Math.round(p); if (n === shown) return; shown = n;
+      bar.style.width = n + '%'; track.setAttribute('aria-valuenow', n); pct.textContent = n + '%';
+      var t = text(n); if (msg.textContent !== t) msg.textContent = t;
+    }
+    var timer = setInterval(function () { p += (90 - p) * 0.05; draw(); }, 60);
+    var slow = setTimeout(function () { if (!done) { msg.textContent = 'Still loading. Check your connection.'; el.querySelector('.boot-retry').hidden = false; } }, 15000);
+    window.hkBootDone = function () {
+      if (done) return; done = true; clearInterval(timer); clearTimeout(slow);
+      p = 100; draw(); el.removeAttribute('aria-busy');
+      setTimeout(function () { el.classList.add('done'); setTimeout(function () { el.remove(); }, 350); }, 180);
+    };
+  })();
+</script>
 <a class="skip" href="#main">Skip to content</a>
 <div class="app">
   <header class="topbar" id="topbar"></header>

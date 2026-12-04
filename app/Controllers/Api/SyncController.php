@@ -37,6 +37,8 @@ class SyncController extends ApiController
             'sim'      => $sim->settings(),
             'presence' => $presence->list(),
             'catalog'  => $since !== null && $since !== '' ? (new Catalog($this->db))->changes((int) $since) : null,
+            // Fares (admin Pricing & Fare Management), only when the app's copy is out of date.
+            'pricing'  => (string) \App\Libraries\FareRates::rev($this->db) !== (string) $this->request->getGet('pricingRev') ? \App\Libraries\FareRates::forClient($this->db) : null,
             'bookings' => [],
         ];
 
@@ -50,7 +52,7 @@ class SyncController extends ApiController
             $out['bookings'] = self::driverBookings($svc, $a->driverId, $a);
             $out['driver']   = (new DriverService($this->db))->state($a->driverId);
         } elseif ($a?->is('vendor')) {
-            $out['bookings'] = $svc->repo->find(static fn ($q) => $q->where('store_id', $a->storeId));
+            $out['bookings'] = $a->storeId ? $svc->repo->find(static fn ($q) => $q->where('store_id', $a->storeId)) : [];
         } elseif ($a?->is('admin')) {
             $out['admin'] = ['pending' => (new \App\Libraries\AdminService($this->db))->pendingCounts()];
         }

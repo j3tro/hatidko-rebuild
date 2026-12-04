@@ -29,7 +29,7 @@ class Tracking
         if (! $p) {
             return ['ok' => false, 'code' => 422, 'error' => 'Invalid coordinates.'];
         }
-        if (! Geo::inService($p)) {
+        if (! ServiceArea::inPhilippines($p)) { // riders may drive outside the service area (e.g. going home)
             return ['ok' => false, 'code' => 422, 'error' => 'This location is outside the HatidKo service area.'];
         }
         $now = RoutingService::nowMs();

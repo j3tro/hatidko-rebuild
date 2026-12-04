@@ -1,7 +1,12 @@
 import { html, icon, raw } from '../core/html.js';
 import { peso, plural } from '../core/format.js';
-import { productCard, storeCard, emptyState, pageHead, img, summaryRows, field, demoOutcome } from './components.js';
+import { productCard, storeCard, emptyState, pageHead, img, summaryRows, field, demoOutcome, badgePills, starLine } from './components.js';
+import { productBadges } from '../models/catalog.js';
 import { paymentField, placeField } from './booking-shared.js';
+import { MARKET, marketDeliveryFrom, surgeOn, surgeLabel } from '../models/pricing.js';
+
+/** "from ₱49" — delivery is priced by distance from the store to the customer. */
+const deliveryFrom = () => `from ${peso(marketDeliveryFrom())}`;
 
 export const TABS = [['all', 'All'], ['food', 'Food'], ['items', 'Items']];
 
@@ -67,7 +72,7 @@ export function moreFooter(shown, total) {
     : html`<p class="end-note">You've seen all ${plural(total, 'product')}.</p>`;
 }
 
-export function resultsView({ s, list, shown, stores, getStore, qtyOf, featured }) {
+export function resultsView({ s, list, shown, stores, getStore, qtyOf, featured, featuredItems = [] }) {
   const active = [s.q && `“${s.q}”`, s.cat && s.catLabel, ...s.tags].filter(Boolean);
   const filtered = active.length > 0;
   return html`
@@ -75,12 +80,14 @@ export function resultsView({ s, list, shown, stores, getStore, qtyOf, featured 
     <p data-testid="result-count"><strong>${plural(list.length, 'product')}</strong>${filtered ? html` for ${active.join(' · ')}` : html` in ${s.tab === 'all' ? 'All' : s.tab === 'food' ? 'Food' : 'Items'}`}</p>
     <div class="result-tools">
       <label class="sr-only" for="sort">Sort products</label>
-      <select id="sort" data-action="sort">${[['relevance', 'Best match'], ['popular', 'Most popular'], ['price-asc', 'Price: low to high'], ['price-desc', 'Price: high to low']].map(([v, l]) => html`<option value="${v}" ${s.sort === v ? raw('selected') : ''}>${l}</option>`)}</select>
+      <select id="sort" data-action="sort">${[['relevance', 'Best match'], ['popular', 'Most ordered'], ['rating', 'Top rated'], ['newest', 'Newest'], ['price-asc', 'Price: low to high'], ['price-desc', 'Price: high to low']].map(([v, l]) => html`<option value="${v}" ${s.sort === v ? raw('selected') : ''}>${l}</option>`)}</select>
       ${filtered ? html`<button type="button" class="btn btn-ghost btn-sm" data-action="clear-all" data-testid="clear-filters">Clear filters</button>` : ''}
     </div>
   </div>
   ${s.tags.length > 1 ? html`<p class="hint pad">Showing products that have all selected tags.</p>` : ''}
-  ${!filtered && featured.length ? html`<section class="section"><div class="section-head"><h2>Demo vendors</h2><span class="muted">${stores} stores</span></div>
+  ${!filtered && featuredItems.length ? html`<section class="section" data-testid="featured-products"><div class="section-head"><h2>Featured</h2></div>
+    <div class="h-scroll" role="list">${featuredItems.map((p) => html`<div role="listitem" class="h-product">${productCard(p, getStore(p.vendorId), qtyOf(p.id))}</div>`)}</div></section>` : ''}
+  ${!filtered && featured.length ? html`<section class="section"><div class="section-head"><h2>Featured stores</h2><span class="muted">${stores} stores</span></div>
     <div class="h-scroll" role="list">${featured.map((st) => html`<div role="listitem">${storeCard(st)}</div>`)}</div></section>` : ''}
   ${list.length
     ? html`<div class="p-grid" data-testid="product-grid">${list.slice(0, shown).map((p) => productCard(p, getStore(p.vendorId), qtyOf(p.id)))}</div>
@@ -96,7 +103,8 @@ export function productView(p, store, qty, more, getStore, qtyOf) {
     <div class="detail-body">
       <h1>${p.name}</h1>
       <p class="detail-price">${peso(p.price)}</p>
-      <p class="detail-meta">${icon('star')} ${p.rating.toFixed(1)} · ${p.sold.toLocaleString('en-PH')} sold · ${p.categoryLabel}</p>
+      ${badgePills(productBadges(p))}
+      <p class="detail-meta" data-testid="detail-meta">${p.ratingCount ? html`${icon('star')} <strong>${p.rating.toFixed(1)}</strong> (${plural(p.ratingCount, 'review')})` : 'No ratings yet'} · ${p.sold ? `${p.sold.toLocaleString('en-PH')} ordered` : 'No orders yet'} · ${p.categoryLabel}</p>
       <a class="store-chip" href="#/market/store/${store.id}" data-testid="product-store-link">${img(store.photo, '', 'mini')}<span><strong>${store.name}</strong><small>Demo vendor · ${store.area}</small></span>${icon('chev')}</a>
       <p>${p.description}</p>
       <div class="tag-list">${p.tags.map((t) => html`<a class="tag" href="#/market?tab=${p.type === 'food' ? 'food' : 'items'}&tags=${encodeURIComponent(t)}">#${t}</a>`)}</div>
@@ -112,6 +120,7 @@ export function productView(p, store, qty, more, getStore, qtyOf) {
       ${qty ? html`<p class="hint">${qty} already in your cart. <a href="#/cart">View cart</a></p>` : ''}` : ''}
     </div>
   </div>
+  <section class="section reviews-section" data-testid="product-reviews"><div class="section-head"><h2>Reviews</h2></div><div data-reviews><p class="muted">Loading reviews…</p></div></section>
   <section class="section"><div class="section-head"><h2>More from ${store.name}</h2><a href="#/market/store/${store.id}">Visit store</a></div>
     <div class="p-grid">${more.map((m) => productCard(m, getStore(m.vendorId), qtyOf(m.id)))}</div></section>`;
 }
@@ -123,15 +132,18 @@ export function storeView(store, products, getStore, qtyOf) {
     <span class="demo-badge inline">Demo vendor</span>
     <h1>${store.name}</h1>
     <p class="muted">${store.categoryLabel} · ${store.area}</p>
+    ${store.description ? html`<p class="store-about" data-testid="store-about">${store.description}</p>` : ''}
+    ${store.phone ? html`<p class="store-phone"><a href="tel:${store.phone}" data-testid="store-phone">${icon('phone')} ${store.phone}</a></p>` : ''}
+    ${store.suspended ? html`<div class="alert alert-info" role="status">${icon('info')}<div>This store is not available right now.</div></div>` : ''}
     <ul class="store-stats">
-      <li>${icon('star')}<strong>${store.rating}</strong><small>${store.reviews} reviews</small></li>
+      <li>${icon('star')}<strong>${store.reviews ? store.rating : 'New'}</strong><small>${store.reviews ? `${store.reviews} reviews` : 'No reviews yet'}</small></li>
       <li>${icon('clock')}<strong>${store.etaMin}–${store.etaMin + 10}</strong><small>minutes</small></li>
-      <li>${icon('ride')}<strong>${peso(store.deliveryFee)}</strong><small>delivery</small></li>
+      <li>${icon('ride')}<strong>${peso(marketDeliveryFrom())}+</strong><small>delivery by distance</small></li>
       <li>${icon('store')}<strong class="${store.isOpen ? 'ok' : 'warn'}">${store.isOpen ? 'Open' : 'Closed'}</strong><small>today</small></li>
     </ul>
   </section>
-  <section class="section"><div class="section-head"><h2>${products.length} products</h2></div>
-    <div class="p-grid">${products.map((p) => productCard(p, getStore(p.vendorId), qtyOf(p.id)))}</div></section>`;
+  ${store.suspended ? '' : html`<section class="section"><div class="section-head"><h2>${products.length} products</h2></div>
+    <div class="p-grid">${products.map((p) => productCard(p, getStore(p.vendorId), qtyOf(p.id)))}</div></section>`}`;
 }
 
 export function cartView(sum) {
@@ -153,14 +165,15 @@ export function cartView(sum) {
           </div></div>
         <div class="cl-side"><strong>${peso(l.total)}</strong><button type="button" class="link-btn" data-action="remove" data-id="${l.product.id}" data-testid="remove-line">Remove</button></div>
       </li>`)}</ul>
-      <p class="cart-sub">Subtotal <strong>${peso(g.subtotal)}</strong> · Delivery ${peso(g.store.deliveryFee)}</p>
+      <p class="cart-sub">Subtotal <strong>${peso(g.subtotal)}</strong> · Delivery ${deliveryFrom()}, by distance</p>
     </section>`)}
-    <section class="card">${summaryRows([['Subtotal', html`<span data-testid="cart-subtotal">${peso(sum.subtotal)}</span>`], [`Delivery (${plural(sum.groups.length, 'store')})`, peso(sum.delivery)], ['Service fee', peso(sum.service)]], 'Total', sum.total)}</section>
+    <section class="card">${summaryRows([['Subtotal', html`<span data-testid="cart-subtotal">${peso(sum.subtotal)}</span>`], [`Delivery (${plural(sum.groups.length, 'store')})`, html`<span data-testid="cart-delivery">At checkout · ${deliveryFrom()} each</span>`], ['Service fee', peso(sum.service)]], 'Total before delivery', sum.total)}
+      <p class="hint">Delivery depends on the distance from each store to your address. You'll see the exact fee before you place the order.</p></section>
     ${sum.blocked.length ? html`<div class="alert alert-error" role="alert" data-testid="cart-blocked">${icon('alert')}<div><strong>Some items can't be ordered right now.</strong><br>${sum.blocked.map((b) => `${b.name} (${b.reason})`).join(', ')}. Remove them to check out.</div></div>` : ''}
     ${sum.groups.length > 1 ? html`<p class="hint">${icon('info')} Each store prepares its own order, so you'll get ${sum.groups.length} separate orders and riders.</p>` : ''}
     <div class="sticky-cta"><button type="button" class="btn btn-ghost" data-action="clear-cart">Clear</button>${sum.blocked.length
-      ? html`<button type="button" class="btn btn-primary btn-lg grow" disabled data-testid="checkout-btn">Checkout · ${peso(sum.total)}</button>`
-      : html`<a class="btn btn-primary btn-lg grow" href="#/checkout" data-testid="checkout-btn">Checkout · ${peso(sum.total)}</a>`}</div>
+      ? html`<button type="button" class="btn btn-primary btn-lg grow" disabled data-testid="checkout-btn">Checkout</button>`
+      : html`<a class="btn btn-primary btn-lg grow" href="#/checkout" data-testid="checkout-btn">Checkout ${icon('arrow')}</a>`}</div>
   </div>`;
 }
 
@@ -198,16 +211,30 @@ export function storeSheetView(s, { distanceText = '', etaText = '' } = {}) {
       <small>${s.categoryLabel} · ${s.address?.barangay || s.area}</small>
       <div class="sheet-facts">
         <span class="chip ${s.isOpen ? 'on' : 'off'}">${s.isOpen ? 'Open now' : 'Closed'}</span>
-        <span class="chip">${icon('star')} ${Number(s.rating).toFixed(1)}</span>
+        <span class="chip">${icon('star')} ${s.reviews ? Number(s.rating).toFixed(1) : 'New'}</span>
         ${distanceText ? html`<span class="chip" data-testid="sheet-distance">${icon('pin')} ${distanceText}</span>` : ''}
         <span class="chip">${icon('clock')} ${etaText || `${s.etaMin}–${s.etaMin + 10} min`}</span>
-        <span class="chip">Delivery ${peso(s.deliveryFee)}</span>
+        <span class="chip">Delivery ${deliveryFrom()}</span>
       </div>
     </div>
   </div>
   <div class="sheet-actions">
     <a class="btn btn-primary grow" href="#/market/store/${s.id}" data-testid="sheet-store-link">${icon('store')} View store & products</a>
   </div>`;
+}
+
+/**
+ * Checkout summary. Without a quote (no address yet) delivery is unknown; with one,
+ * each store's delivery fee by distance is listed and the total is final.
+ */
+export function checkoutSummary(sum, quote, { loading = false } = {}) {
+  const stores = quote ? Object.values(quote.stores) : [];
+  const rows = sum.groups.map((g) => [g.store.name, `${plural(g.lines.reduce((n, l) => n + l.qty, 0), 'item')} · ${peso(g.subtotal)}`]);
+  if (quote) stores.forEach((s) => rows.push([`Delivery · ${s.name} (${s.km} km)`, html`<span data-testid="checkout-delivery">${peso(s.delivery + (s.surge || 0))}</span>`]));
+  else rows.push(['Delivery', html`<span class="muted" data-testid="checkout-delivery">${loading ? 'Calculating…' : 'Set your delivery address to see it'}</span>`]);
+  if (quote && surgeOn() && stores.some((s) => s.surge)) rows.push([surgeLabel(), 'included in delivery']);
+  rows.push(['Service fee', peso(quote ? quote.service : sum.service)]);
+  return html`${summaryRows(rows, quote ? 'Total to pay' : 'Total before delivery', quote ? quote.total : sum.total)}`;
 }
 
 export function checkoutView(sum, session) {
@@ -223,11 +250,26 @@ export function checkoutView(sum, session) {
     </section>
     <section class="card">${paymentField('cash')}</section>
     <section class="card"><h2 class="card-title">Order summary</h2>
-      ${summaryRows([...sum.groups.map((g) => [g.store.name, `${plural(g.lines.reduce((n, l) => n + l.qty, 0), 'item')} · ${peso(g.subtotal)}`]), ['Delivery', peso(sum.delivery)], ['Service fee', peso(sum.service)]], 'Total to pay', sum.total)}
+      <div data-checkout-summary>${checkoutSummary(sum, null)}</div>
+      <p class="hint">Delivery is priced by distance from each store to your pin: ${peso(MARKET.deliveryBase)} for the first ${MARKET.includedKm} km, then ${peso(MARKET.perKm)} per km${surgeOn() ? ` (${surgeLabel()})` : ''}.</p>
       <p class="hint">Ordering as ${session.firstName} ${session.lastName}. This is a mock checkout. No payment is processed.</p>
     </section>
     ${demoOutcome('outcome', ['success', 'payment', 'network'])}
     <div class="form-alert" aria-live="assertive"></div>
-    <div class="sticky-cta"><button class="btn btn-primary btn-block btn-lg" type="submit" data-testid="place-order">Place order · ${peso(sum.total)}</button></div>
+    <div class="sticky-cta"><button class="btn btn-primary btn-block btn-lg" type="submit" data-testid="place-order">Place order</button></div>
   </form>`;
+}
+
+/** Product reviews: average, star breakdown and the latest comments. */
+export function reviewsView(r) {
+  if (!r?.count) return html`<p class="muted" data-testid="no-reviews">No reviews yet. Customers can rate this after their order is delivered.</p>`;
+  const max = Math.max(...Object.values(r.breakdown), 1);
+  return html`<div class="review-sum card">
+      <div class="review-avg"><strong>${Number(r.rating).toFixed(1)}</strong>${starLine(Math.round(r.rating))}<small>${plural(r.count, 'review')}</small></div>
+      <ul class="review-bars">${[5, 4, 3, 2, 1].map((n) => html`<li><span>${n}★</span><span class="bar"><i style="${`width:${Math.round((r.breakdown[n] / max) * 100)}%`}"></i></span><small>${r.breakdown[n]}</small></li>`)}</ul>
+    </div>
+    <ul class="review-list" data-testid="review-list">${r.reviews.map((v) => html`<li class="card">
+      <div class="review-head">${starLine(v.stars)}<small class="muted">${v.name} · ${new Date(v.at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}</small></div>
+      ${v.comment ? html`<p>${v.comment}</p>` : ''}
+    </li>`)}</ul>`;
 }

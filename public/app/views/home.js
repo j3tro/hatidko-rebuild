@@ -10,7 +10,7 @@ const TILES = [
   { path: '/padala', icon: 'box', label: 'Padala', sub: 'Send parcels', tone: 'g' },
 ];
 
-export function homeView({ session, recent, stores, products, getStore, qtyOf }) {
+export function homeView({ session, recent, stores, products, featured = [], fresh = [], getStore, qtyOf }) {
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Magandang umaga' : hour < 18 ? 'Magandang hapon' : 'Magandang gabi';
   return html`<section class="hero" data-testid="home">
@@ -34,13 +34,23 @@ export function homeView({ session, recent, stores, products, getStore, qtyOf })
       : html`<div class="card cta-card"><div><strong>Sign in to see your bookings</strong><p class="muted">Track rides, parcels and orders in one place.</p></div><a class="btn btn-primary" href="${href('/signin', { next: '#/' })}">Sign In</a></div>`}
   </section>
 
-  <section class="section">
-    <div class="section-head"><h2>Featured demo vendors</h2><a href="#/market">Browse</a></div>
-    <div class="h-scroll" role="list">${stores.map((s) => html`<div role="listitem">${storeCard(s)}</div>`)}</div>
-  </section>
+  ${featured.length ? html`<section class="section" data-testid="home-featured">
+    <div class="section-head"><h2>Featured</h2><a href="#/market">Browse</a></div>
+    <div class="p-grid">${featured.map((p) => productCard(p, getStore(p.vendorId), qtyOf(p.id)))}</div>
+  </section>` : ''}
 
-  <section class="section">
-    <div class="section-head"><h2>Popular right now</h2><a href="${href('/market', { sort: 'popular' })}">More</a></div>
+  ${stores.length ? html`<section class="section">
+    <div class="section-head"><h2>Featured stores</h2><a href="#/market">Browse</a></div>
+    <div class="h-scroll" role="list">${stores.map((s) => html`<div role="listitem">${storeCard(s)}</div>`)}</div>
+  </section>` : ''}
+
+  ${products.length ? html`<section class="section" data-testid="home-popular">
+    <div class="section-head"><h2>Most ordered</h2><a href="${href('/market', { sort: 'popular' })}">More</a></div>
     <div class="p-grid">${products.map((p) => productCard(p, getStore(p.vendorId), qtyOf(p.id)))}</div>
-  </section>`;
+  </section>` : ''}
+
+  ${fresh.length ? html`<section class="section" data-testid="home-new">
+    <div class="section-head"><h2>New on HatidKo</h2><a href="${href('/market', { sort: 'newest' })}">More</a></div>
+    <div class="p-grid">${fresh.map((p) => productCard(p, getStore(p.vendorId), qtyOf(p.id)))}</div>
+  </section>` : ''}`;
 }

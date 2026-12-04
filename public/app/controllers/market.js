@@ -10,11 +10,12 @@ import { distance, fmtDistance, fmtDuration } from '../core/geo.js';
 import { wirePlaceInput, pickLocation } from './map-picker.js';
 import { SAMPLE_SEARCHES } from '../data/tags.js';
 import {
-  catalog, getProduct, getStore, storeProducts, searchProducts, categoriesFor, tagsFor, tabType,
+  catalog, getProduct, getStore, storeProducts, searchProducts, categoriesFor, tagsFor, tabType, featuredStores, featuredProducts,
 } from '../models/catalog.js';
-import { addToCart, qtyOf, setQty, removeLine, clearCart, cartSummary, checkout, MAX_QTY } from '../models/cart.js';
+import { api } from '../core/api.js';
+import { addToCart, qtyOf, setQty, removeLine, clearCart, cartSummary, checkout, quoteCheckout, MAX_QTY } from '../models/cart.js';
 import { isMobile } from '../models/session.js';
-import { marketView, filtersView, resultsView, moreFooter, productView, storeView, cartView, checkoutView, storeMapView, storeSheetView } from '../views/market.js';
+import { marketView, filtersView, resultsView, moreFooter, productView, storeView, cartView, checkoutView, checkoutSummary, storeMapView, storeSheetView, reviewsView } from '../views/market.js';
 import { productCard } from '../views/components.js';
 import { toast, confirmDialog, readForm, showErrors, setLoading, wait, requireAuth, wireImageFallbacks } from './ui.js';
 
@@ -79,8 +80,9 @@ export function mountMarket(root, { query }) {
     const list = searchProducts({ tab: s.tab, q: s.q, category: s.cat, tags: s.tags, sort: s.sort });
     lastList = list;
     const type = tabType(s.tab);
-    const featured = catalog.stores.filter((st) => (!type || st.type === type)).filter((_, i) => i % 3 === 0).slice(0, 10);
-    results.innerHTML = resultsView({ s: viewState(), list, shown: s.shown, stores: catalog.stores.filter((st) => !type || st.type === type).length, getStore, qtyOf, featured });
+    const featured = featuredStores(type, 10);
+    const featuredItems = featuredProducts(12).filter((p) => !type || p.type === type);
+    results.innerHTML = resultsView({ s: viewState(), list, shown: s.shown, stores: catalog.stores.filter((st) => !st.suspended && (!type || st.type === type)).length, getStore, qtyOf, featured, featuredItems });
     wireImageFallbacks(results);
     watchMore();
   };
@@ -353,6 +355,10 @@ export function mountProduct(root, { params }) {
   const store = getStore(p.vendorId);
   const more = storeProducts(store.id).filter((x) => x.id !== p.id).slice(0, 4);
   root.innerHTML = productView(p, store, qtyOf(p.id), more, getStore, qtyOf);
+  api.get(`products/${encodeURIComponent(p.id)}/reviews`).then((r) => {
+    const slot = root.querySelector('[data-reviews]');
+    if (slot) slot.innerHTML = r.ok ? String(reviewsView(r)) : '<p class="muted">Reviews could not load.</p>';
+  });
   let qty = 1;
   const out = $('#qty', root);
   root.addEventListener('click', (e) => {
@@ -386,7 +392,7 @@ export function mountStore(root, { params }) {
 // Stores are one clustered GeoJSON layer (fast with many stores). The main
 // marketplace search stays product-only; this page has its own store finder.
 export function mountStoreMap(root) {
-  const stores = catalog.stores.filter((s) => s.lat != null);
+  const stores = catalog.stores.filter((s) => s.lat != null && !s.suspended);
   root.innerHTML = storeMapView(stores);
   const sheet = $('[data-testid=store-sheet]', root);
   const countEl = $('[data-map-count]', root);
@@ -529,6 +535,28 @@ export function mountCheckout(root) {
   // Delivery pin: suggestions or the map picker; the stores' saved pins are the pickups.
   let addressLL = null;
   let mini = null;
+  // Delivery is priced by distance on the server; `quote` is what the customer sees and confirms.
+  let quote = null;
+  let quoteKey = '';
+  let quoteSeq = 0;
+  const keyOf = () => `${form.address.value.trim()}|${addressLL ? addressLL.join(',') : ''}|${JSON.stringify(state.cart.map((l) => [l.id, l.qty]))}`;
+  const placeBtn = $('[data-testid=place-order]', root);
+  const drawSummary = (loading = false) => {
+    $('[data-checkout-summary]', root).innerHTML = String(checkoutSummary(cartSummary(), quote, { loading }));
+    if (!placeBtn.disabled) placeBtn.textContent = quote ? `Place order · ${peso(quote.total)}` : 'Place order';
+  };
+  const requote = async () => {
+    const key = keyOf();
+    if (!form.address.value.trim() && !addressLL) { quote = null; quoteKey = ''; drawSummary(); return null; }
+    const seq = ++quoteSeq;
+    quote = null; drawSummary(true);
+    const res = await quoteCheckout({ address: form.address.value.trim(), addressLL });
+    if (seq !== quoteSeq) return null; // a newer address replaced this one
+    quote = res.ok ? res.quote : null;
+    quoteKey = res.ok ? key : '';
+    drawSummary();
+    return res;
+  };
   const mapEl = $('[data-checkout-map]', root);
   const metaEl = $('[data-checkout-meta]', root);
   const showPin = async () => {
@@ -546,13 +574,13 @@ export function mountCheckout(root) {
   };
   const unwire = wirePlaceInput(form.address, {
     current: true,
-    onType: () => { addressLL = null; showPin(); },
-    onPick: (p) => { if (p.error) { toast(p.error, 'error'); return; } addressLL = p.ll; form.address.value = p.name; showPin(); },
+    onType: () => { addressLL = null; showPin(); if (quote) { quote = null; quoteKey = ''; drawSummary(); } },
+    onPick: (p) => { if (p.error) { toast(p.error, 'error'); return; } addressLL = p.ll; form.address.value = p.name; showPin(); requote(); },
   });
   root.addEventListener('click', async (e) => {
     if (!e.target.closest('[data-action=pin]')) return;
     const res = await pickLocation({ title: 'Set delivery location', kind: 'dropoff', initial: addressLL ? { ll: addressLL, label: form.address.value } : null, near: lastPosition(), confirm: 'Deliver here' });
-    if (res) { addressLL = res.ll; form.address.value = res.label; form.address.closest('.field').classList.remove('has-error'); showPin(); }
+    if (res) { addressLL = res.ll; form.address.value = res.label; form.address.closest('.field').classList.remove('has-error'); showPin(); requote(); }
   });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -585,9 +613,27 @@ export function mountCheckout(root) {
       // Typed but not picked: use the best match so the rider gets a pin.
       const { searchPlaces } = await import('../core/places.js');
       const r = await searchPlaces(d.address, lastPosition());
-      if (Array.isArray(r) && r[0]) addressLL = [r[0].lat, r[0].lng];
+      if (Array.isArray(r) && r[0]) { addressLL = [r[0].lat, r[0].lng]; showPin(); }
     }
-    const res = await checkout({ address: d.address, addressLL, phone: d.phone, payment: d.payment, notes: d.notes });
+    if (!quote || quoteKey !== keyOf()) {
+      // The customer hasn't seen the delivery fee for this address yet: show it first, never charge an unseen fee.
+      const q = await requote();
+      setLoading(btn, false);
+      drawSummary();
+      if (q && !q.ok) { if (q.fields) showErrors(form, q.fields); alert.innerHTML = `<div class="alert alert-error" role="alert">${escapeHtml(q.error)}</div>`; return; }
+      alert.innerHTML = `<div class="alert alert-info" role="status" data-testid="delivery-quoted"><strong>Delivery: ${peso(quote.delivery)}.</strong> Check the total, then tap Place order.</div>`;
+      $('[data-checkout-summary]', root).scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    const res = await checkout({ address: d.address, addressLL, phone: d.phone, payment: d.payment, notes: d.notes, quotedTotal: quote.total });
+    if (!res.ok && res.reason === 'price_changed') {
+      setLoading(btn, false);
+      quote = res.quote; quoteKey = keyOf();
+      drawSummary();
+      $('[data-checkout-summary]', root).closest('.card').classList.add('fare-updated');
+      alert.innerHTML = `<div class="alert alert-error" role="alert" data-testid="price-changed"><strong>Fares were updated.</strong> ${escapeHtml(res.error)}</div>`;
+      return;
+    }
     if (!res.ok) {
       setLoading(btn, false);
       if (res.fields) showErrors(form, res.fields);

@@ -50,6 +50,24 @@ export async function request(method, path, body, { keepalive = false } = {}) {
   }
 }
 
+/**
+ * Fetch a protected file (e.g. a chat photo) with this pane's identity and
+ * return an object URL for <img src>, or null. Plain <img> tags cannot send
+ * the demo header, so private images go through here.
+ */
+export async function fetchBlobUrl(path) {
+  const headers = { 'X-HatidKo': '1' };
+  const token = demoToken();
+  if (token) headers['X-Demo-Actor'] = token;
+  try {
+    const res = await fetch(new URL(path, BASE), { headers, credentials: 'same-origin' });
+    if (!res.ok) return null;
+    return URL.createObjectURL(await res.blob());
+  } catch {
+    return null;
+  }
+}
+
 export const api = {
   get: (path) => request('GET', path),
   post: (path, body = {}) => request('POST', path, body),

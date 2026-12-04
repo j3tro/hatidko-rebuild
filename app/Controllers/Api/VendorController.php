@@ -20,18 +20,47 @@ class VendorController extends ApiController
             return $r;
         }
         $store = $this->actor->storeId;
+        if (! $store) {
+            return $this->ok(['bookings' => []]); // no store yet
+        }
 
         return $this->ok(['bookings' => $this->svc()->repo->find(static fn ($q) => $q->where('store_id', $store))]);
     }
 
-    /** Stores this vendor may manage (explicit demo assignments). */
+    /** Stores this vendor manages, with the current one. */
     public function stores(): ResponseInterface
     {
         if ($r = $this->guard('vendor')) {
             return $r;
         }
 
-        return $this->ok(['stores' => array_column($this->db->table('vendor_stores')->select('store_id')->where('user_id', $this->actor->userId)->orderBy('store_id')->get()->getResultArray(), 'store_id')]);
+        return $this->ok(['stores' => (new Catalog($this->db))->vendorStores($this->actor->userId), 'current' => $this->actor->storeId]);
+    }
+
+    /** POST vendor/stores: create a store owned by this vendor and switch to it. */
+    public function createStore(): ResponseInterface
+    {
+        if ($r = $this->guard('vendor') ?? $this->permit('store.manage', 'Your role cannot create stores. Ask the store owner.')) {
+            return $r;
+        }
+        $res = (new Catalog($this->db))->createStore($this->actor, $this->input());
+        if (! $res['ok']) {
+            return $this->result($res);
+        }
+        $actor = $this->auth->useStore($this->actor, $res['store']['id'], $this->request->getHeaderLine(\App\Libraries\Auth::DEMO_HEADER));
+
+        return $this->ok($res + ['session' => $actor?->toClient()])->setStatusCode(201);
+    }
+
+    /** POST vendor/stores/switch: manage another of this vendor's stores. */
+    public function switchStore(): ResponseInterface
+    {
+        if ($r = $this->guard('vendor')) {
+            return $r;
+        }
+        $actor = $this->auth->useStore($this->actor, (string) ($this->input()['storeId'] ?? ''), $this->request->getHeaderLine(\App\Libraries\Auth::DEMO_HEADER));
+
+        return $actor ? $this->ok(['session' => $actor->toClient()]) : $this->error('Store not found.', 404);
     }
 
     public function accept(string $id): ResponseInterface
@@ -74,6 +103,17 @@ class VendorController extends ApiController
     public function saveStoreLocation(): ResponseInterface
     {
         return $this->guard('vendor') ?? $this->permit('store.manage') ?? $this->result((new Catalog($this->db))->setStoreLocation($this->actor, $this->input()));
+    }
+
+    /** PUT vendor/store: edit the current store's profile and cover photo (own store only). */
+    public function updateStore(): ResponseInterface
+    {
+        if ($r = $this->guard('vendor') ?? $this->permit('store.manage')) {
+            return $r;
+        }
+        $in = array_intersect_key($this->input(), array_flip(['name', 'category', 'etaMin', 'description', 'phone', 'cover']));
+
+        return $this->result((new Catalog($this->db))->updateStore($this->actor, (string) $this->actor->storeId, $in));
     }
 
     public function product(string $id): ResponseInterface

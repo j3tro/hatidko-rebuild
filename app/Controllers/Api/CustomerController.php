@@ -4,6 +4,7 @@ namespace App\Controllers\Api;
 
 use App\Libraries\BookingService;
 use App\Libraries\Cart;
+use App\Libraries\Reviews;
 use App\Libraries\Simulator;
 use App\Libraries\Wallet;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -75,6 +76,17 @@ class CustomerController extends ApiController
         return $this->result($this->svc()->checkout($this->actor, (array) ($in['lines'] ?? []), (array) ($in['form'] ?? [])));
     }
 
+    /** POST checkout/quote — delivery fee by distance for each store, before placing the order. */
+    public function checkoutQuote(): ResponseInterface
+    {
+        if ($r = $this->guard('customer')) {
+            return $r;
+        }
+        $in = $this->input();
+
+        return $this->result($this->svc()->checkoutQuote($this->actor, (array) ($in['lines'] ?? []), (array) ($in['form'] ?? [])));
+    }
+
     public function cancel(string $id): ResponseInterface
     {
         return $this->guard('customer') ?? $this->result($this->svc()->cancel($this->actor, $id, (string) ($this->input()['reason'] ?? '')));
@@ -85,9 +97,31 @@ class CustomerController extends ApiController
         return $this->guard('customer') ?? $this->result($this->svc()->retry($this->actor, $id));
     }
 
+    /** Older apps: rate the rider only. Same as reviews with { driver: { stars } }. */
     public function rate(string $id): ResponseInterface
     {
-        return $this->guard('customer') ?? $this->result($this->svc()->rate($this->actor, $id, (int) ($this->input()['stars'] ?? 0)));
+        return $this->saveReviews($id, ['driver' => ['stars' => $this->input()['stars'] ?? 0]]);
+    }
+
+    /** POST bookings/:id/reviews: { driver: {stars, comment}, products: [{id, stars, comment}] } after completion. */
+    public function reviews(string $id): ResponseInterface
+    {
+        $in = $this->input();
+
+        return $this->saveReviews($id, array_intersect_key($in, array_flip(['driver', 'products'])));
+    }
+
+    private function saveReviews(string $id, array $in): ResponseInterface
+    {
+        if ($r = $this->guard('customer')) {
+            return $r;
+        }
+        $res = (new Reviews($this->db))->submit($this->actor, $id, $in);
+        if (! $res['ok']) {
+            return $this->result($res);
+        }
+
+        return $this->ok(['booking' => $this->svc()->repo->one($id), 'reviews' => $res['reviews']]);
     }
 
     /** "Skip ahead (simulator)" — demo mode only. */

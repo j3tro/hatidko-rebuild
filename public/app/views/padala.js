@@ -1,11 +1,10 @@
 import { html, icon, raw } from '../core/html.js';
 import { peso } from '../core/format.js';
-import { VEHICLES, PARCEL_SIZES, PAYMENT_METHODS, padalaCharges } from '../models/pricing.js';
+import { VEHICLES, PARCEL_SIZES, PADALA, PAYMENT_METHODS, padalaCharges, padalaVehicles, surgeOn, surgeLabel } from '../models/pricing.js';
 import { pageHead, steps, summaryRows, demoOutcome, field } from './components.js';
 import { routeFields, paymentField, routeSummary } from './booking-shared.js';
 
-// Legacy Padala offers only admin-enabled vehicles among ebike / motorcycle / car.
-export const PADALA_VEHICLES = VEHICLES.filter((v) => ['ebike', 'motorcycle', 'car'].includes(v.code));
+// Padala vehicles: the ones admins turned on for Padala (legacy: e-bike, motorcycle or car).
 
 export function padalaFormView(d) {
   return html`${pageHead('Padala', { sub: 'Send parcels across town, same day', back: '#/' })}
@@ -40,40 +39,40 @@ export function padalaFormView(d) {
             <strong>${s.name}</strong><small>${s.hint}</small>${s.fee ? html`<em>+${peso(s.fee)}</em>` : html`<em>Included</em>`}</label>`)}
         </div>
       </fieldset>
-      <div class="grid-2">
-        ${field({ id: 'weight', label: 'Weight (kg)', type: 'number', value: d.weight, placeholder: '1', required: true, hint: 'First 3 kg included, then ₱8/kg.', attrs: 'min="0.1" max="20" step="0.1" inputmode="decimal"' })}
-        <div class="field">
-          <label for="photo">Parcel photo (optional)</label>
-          <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-hint photo-err">
-          <p class="hint" id="photo-hint">JPG, PNG or WebP, 5 MB max. Used only on this page.</p>
-          <p class="err" id="photo-err" hidden></p>
-        </div>
+      ${field({ id: 'weight', label: 'Weight (kg)', type: 'number', value: d.weight, placeholder: '1', required: true, hint: `First ${PADALA.freeKg} kg included, then ${peso(PADALA.perKg)}/kg. Up to ${PADALA.maxKg} kg.`, attrs: `min="0.1" max="${PADALA.maxKg}" step="0.1" inputmode="decimal"` })}
+      <div class="field" role="group" aria-labelledby="photo-label">
+        <span class="label" id="photo-label">Parcel photo (optional)</span>
+        <div data-photo-box>${parcelPhotoBox(d)}</div>
+        <input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp" hidden data-testid="padala-photo-file">
+        <input type="file" id="photo-camera" accept="image/*" capture="environment" hidden data-testid="padala-photo-camera">
+        <p class="err" id="photo-err" hidden></p>
       </div>
-      <label class="check"><input type="checkbox" name="fragile" ${d.fragile ? raw('checked') : ''}> Fragile, handle with care (+₱20)</label>
+      <label class="check"><input type="checkbox" name="fragile" ${d.fragile ? raw('checked') : ''}> Fragile, handle with care (+${peso(PADALA.fragileFee)})</label>
     </section>
     <section class="card">
       <h2 class="card-title">Rider vehicle</h2>
       <div class="vehicle-list" role="radiogroup" aria-label="Vehicle">
-        ${PADALA_VEHICLES.map((v) => html`<label class="vehicle ${d.vehicle === v.code ? 'selected' : ''}">
-          <input type="radio" name="vehicle" value="${v.code}" ${d.vehicle === v.code ? raw('checked') : ''}>
+        ${padalaVehicles().map((v, i, list) => {
+          const on = d.vehicle === v.code || (i === 0 && !list.some((x) => x.code === d.vehicle));
+          return html`<label class="vehicle ${on ? 'selected' : ''}">
+          <input type="radio" name="vehicle" value="${v.code}" ${on ? raw('checked') : ''}>
           <span class="v-ico">${icon(v.code === 'car' ? 'car' : 'ride')}</span>
           <span class="v-text"><strong>${v.name}</strong><small>${v.code === 'car' ? 'Bulky or many parcels' : v.code === 'ebike' ? 'Light, short-distance parcels' : 'Most parcels, fastest'}</small></span>
-        </label>`)}
+        </label>`;
+        })}
       </div>
+      ${surgeOn() ? html`<p class="surge-note" data-testid="surge-note">${icon('alert')} ${surgeLabel()} applies to the delivery fare.</p>` : ''}
       ${paymentField(d.payment)}
     </section>
     <div class="sticky-cta"><button class="btn btn-primary btn-block btn-lg" type="submit" data-testid="padala-continue">Review Padala ${icon('arrow')}</button></div>
   </form>`;
 }
 
-export function padalaReviewView(d, route, signedIn) {
+/** The price card of the review screen; redrawn in place when admins change the fares. */
+export function padalaFareCard(d, route) {
   const c = padalaCharges(d.vehicle, route.km, d.size, d.weight, d.fragile);
   const size = PARCEL_SIZES.find((s) => s.code === d.size);
-  return html`${pageHead('Review Padala', { back: '#/padala' })}
-  ${steps(['Details', 'Review', 'Track'], 1)}
-  <div class="stack" data-testid="padala-review">
-    <section class="card">${routeSummary(d, route.km, route.minutes, route.source)}</section>
-    <section class="card">
+  return html`<section class="card" data-fare-summary>
       ${summaryRows([
         ['Sender', `${d.senderName} · ${d.senderPhone}`],
         ['Recipient', `${d.recipientName} · ${d.recipientPhone}`],
@@ -82,11 +81,37 @@ export function padalaReviewView(d, route, signedIn) {
         ['Vehicle', VEHICLES.find((v) => v.code === d.vehicle)?.name],
         ['Payment', PAYMENT_METHODS.find((p) => p.code === d.payment)?.name],
         ['Delivery fare', peso(c.base)],
+        c.surge && [surgeLabel(), peso(c.surge)],
         c.sizeFee && ['Size surcharge', peso(c.sizeFee)],
         c.weightFee && ['Extra weight', peso(c.weightFee)],
         c.fragileFee && ['Fragile handling', peso(c.fragileFee)],
       ], 'Total charges', c.total)}
-    </section>
+    </section>`;
+}
+
+/** Preview plus "Choose file" / "Use camera" (rear camera on phones). */
+export function parcelPhotoBox(d, { busy = false } = {}) {
+  return html`<div class="img-drop">
+    <div class="img-preview ${d.photoUrl ? '' : 'is-empty'}" data-testid="padala-photo-preview">
+      ${d.photoUrl ? html`<img class="preview-img" src="${d.photoUrl}" alt="Parcel photo">` : html`${icon('image')}<small>${busy ? 'Loading…' : 'No photo'}</small>`}
+    </div>
+    <div class="img-copy">
+      <small class="hint" id="photo-hint">A photo helps the rider find the right parcel. JPG, PNG or WebP, 5 MB max.</small>
+      <div class="img-btns">
+        <button type="button" class="btn btn-soft btn-sm" data-action="photo-file" data-testid="padala-photo-pick" aria-describedby="photo-hint">${icon('upload')} Choose file</button>
+        <button type="button" class="btn btn-soft btn-sm" data-action="photo-camera" data-testid="padala-photo-take" aria-describedby="photo-hint">${icon('camera')} Use camera</button>
+        ${d.photoUrl ? html`<button type="button" class="link-btn" data-action="photo-remove" data-testid="padala-photo-remove">Remove</button>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+export function padalaReviewView(d, route, signedIn) {
+  return html`${pageHead('Review Padala', { back: '#/padala' })}
+  ${steps(['Details', 'Review', 'Track'], 1)}
+  <div class="stack" data-testid="padala-review">
+    <section class="card">${routeSummary(d, route.km, route.minutes, route.source)}</section>
+    ${padalaFareCard(d, route)}
     ${demoOutcome()}
     <div class="form-alert" aria-live="assertive"></div>
     <div class="sticky-cta">

@@ -101,6 +101,8 @@ class BookingValidator
         $v           = Pricing::VEHICLES[$vehicle] ?? null;
         if (! $v) {
             $e['vehicle'] = 'Choose a vehicle type.';
+        } elseif (! in_array($vehicle, Pricing::vehiclesFor('ride'), true)) {
+            $e['vehicle'] = $v['name'] . ' rides are not available right now. Choose another ride option.';
         } elseif ($pass < 1 || $pass > $v['seats']) {
             $e['passengers'] = 'This vehicle type supports up to ' . $v['seats'] . ' passenger' . ($v['seats'] === 1 ? '' : 's') . '.';
         }
@@ -143,16 +145,17 @@ class BookingValidator
         if ($desc === '') {
             $e['description'] = 'Please describe what you are sending.';
         }
-        if (! array_key_exists($size, Pricing::PARCEL_SIZES)) {
+        $rates = Pricing::rates()['padala'];
+        if (! array_key_exists($size, $rates['sizes'])) {
             $e['size'] = 'Choose a parcel size.';
         }
         if ($weight <= 0) {
             $e['weight'] = 'Please enter the package weight.';
-        } elseif ($weight > 20) {
-            $e['weight'] = 'Padala parcels can weigh up to 20 kg.';
+        } elseif ($weight > $rates['maxKg']) {
+            $e['weight'] = 'Padala parcels can weigh up to ' . $rates['maxKg'] . ' kg.';
         }
-        if (! in_array($vehicle, Pricing::PADALA_VEHICLES, true)) {
-            $e['vehicle'] = 'Choose an e-bike, motorcycle or car for Padala.';
+        if (! in_array($vehicle, Pricing::vehiclesFor('padala'), true)) {
+            $e['vehicle'] = 'Choose a vehicle offered for Padala.';
         }
         $pay   = self::payment($in, $e);
         $route = $e ? [] : self::distance($in, $p, $d, $e);
@@ -185,8 +188,8 @@ class BookingValidator
         }
         if (! $items) {
             $e['items'] = 'Add at least one item to your shopping list.';
-        } elseif (count($items) > Pricing::PABILI['maxItems']) {
-            $e['items'] = 'You can add up to ' . Pricing::PABILI['maxItems'] . ' items per Pabili.';
+        } elseif (count($items) > Pricing::rates()['pabili']['maxItems']) {
+            $e['items'] = 'You can add up to ' . Pricing::rates()['pabili']['maxItems'] . ' items per Pabili.';
         }
         $budget = ($in['budget'] ?? '') === '' ? 0.0 : (float) $in['budget'];
         $pay    = self::payment($in, $e);
@@ -196,8 +199,8 @@ class BookingValidator
         if ($budget < 0) {
             $e['budget'] = 'Budget cannot be negative.';
         }
-        if ($budget > Pricing::PABILI['maxPurchase']) {
-            $e['budget'] = 'The estimated item budget exceeds the current Pabili maximum of ₱2,000.00.';
+        if ($budget > Pricing::rates()['pabili']['maxPurchase']) {
+            $e['budget'] = 'The estimated item budget exceeds the current Pabili maximum of ₱' . number_format((float) Pricing::rates()['pabili']['maxPurchase'], 2) . '.';
         }
         $route = $e ? [] : self::distance($in, $p, $d, $e);
         if ($e) {
@@ -227,6 +230,9 @@ class BookingValidator
         }
         if (! in_array((string) ($f['payment'] ?? ''), Pricing::PAYMENTS, true)) {
             $e['payment'] = 'Choose a payment method.';
+        }
+        if (($pin = Geo::point($f['addressLL'] ?? null)) && ! Geo::inService($pin)) {
+            $e['address'] = 'This delivery address is outside the HatidKo service area.';
         }
 
         return $e;

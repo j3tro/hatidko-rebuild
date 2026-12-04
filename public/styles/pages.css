@@ -261,3 +261,28 @@
   .cat-row { flex: 1 1 100%; flex-wrap: wrap; overflow: visible; }
   .tag-filter { flex: 1 1 100%; max-width: 640px; }
 }
+
+.store-info .store-about { margin: 2px 0 0; font-size: 14.5px; color: var(--ink-2); }
+.store-info .store-phone { margin: 0; }
+.store-info .store-phone a { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; color: var(--brand, inherit); text-decoration: none; }
+.store-info .store-phone .i { width: 16px; height: 16px; }
+
+/* ---------- reviews ---------- */
+.review-card .review-block { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.review-card .review-block:first-of-type { border-top: 0; }
+.review-card textarea { width: 100%; resize: vertical; }
+.rider-rating { color: var(--orange-700, #b45309) !important; font-weight: 700; }
+.star-line { color: var(--orange-500); letter-spacing: 1px; font-size: 14px; }
+.star-line .off { color: var(--line-2); }
+.review-sum { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.review-avg { display: grid; justify-items: center; gap: 2px; min-width: 96px; }
+.review-avg strong { font-size: 34px; line-height: 1; }
+.review-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; flex: 1; min-width: 180px; }
+.review-bars li { display: grid; grid-template-columns: 28px 1fr 28px; gap: 8px; align-items: center; font-size: 12.5px; }
+.review-bars .bar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.review-bars .bar i { display: block; height: 100%; background: var(--orange-500); border-radius: 99px; }
+.review-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.review-list p { margin: 6px 0 0; }
+.review-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; }
+.detail-body .p-badges { position: static; margin: 4px 0; }
+.h-product { width: 170px; }

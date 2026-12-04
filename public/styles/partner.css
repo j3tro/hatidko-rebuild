@@ -16,6 +16,8 @@ body[data-app="vendor"] .topbar { border-bottom-color: var(--orange-100); box-sh
 
 .partner-auth .auth-hero .role-badge { margin: 4px auto 0; }
 .partner-links { margin-top: -6px; }
+.admin-link { margin-top: -6px; font-size: 13px; }
+.admin-link a { color: var(--muted); }
 .eyebrow { font-size: 13px; font-weight: 750; color: var(--orange-700); text-transform: uppercase; letter-spacing: .05em; }
 
 /* ---------- shared partner blocks ---------- */
@@ -218,3 +220,28 @@ body[data-app="vendor"] .topbar { border-bottom-color: var(--orange-100); box-sh
 .menu-cats .chip.active .i { color: #fff; }
 .menu-cats .chip small { font-weight: 700; opacity: .7; }
 .menu-meta { display: flex; align-items: center; flex-wrap: wrap; }
+
+/* ---------- vendor: create store, setup checklist, your stores ---------- */
+.type-grid { grid-template-columns: 1fr 1fr; }
+.type-opt span { flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px; min-height: 76px; }
+.type-opt span strong { font-size: 15px; color: var(--ink); }
+.type-opt span small { font-weight: 500; color: var(--ink-3, #667); }
+.setup-list ol { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.setup-list a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1.5px dashed var(--orange-500); border-radius: 12px; font-weight: 600; color: var(--ink); text-decoration: none; }
+.setup-list a .i { width: 18px; height: 18px; color: var(--orange-500); }
+.my-store-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+.my-store-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 12px; }
+.my-store-list li.is-current { border-color: var(--green-700); background: var(--green-50); }
+
+/* ---------- store cover (vendor + admin) ---------- */
+.cover-preview { position: relative; width: 100%; aspect-ratio: 16 / 7; border-radius: var(--r); overflow: hidden; background: var(--surface-2); border: 1.5px dashed var(--line-2); display: grid; place-items: center; color: var(--muted); }
+.cover-preview:not(.is-empty) { border-style: solid; border-color: var(--line); }
+.cover-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover-preview > span { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 12px; }
+.cover-preview > span .i { width: 28px; height: 28px; }
+.cover-preview small { font-size: 12.5px; font-weight: 650; }
+.cover-card .img-btns { margin-top: 0; }
+.store-cover-card { padding: 0; overflow: hidden; }
+.store-cover-card .cover-preview { border-radius: 0; border: 0; border-bottom: 1px solid var(--line); }
+.store-cover-body { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 16px; flex-wrap: wrap; }
+.store-about { margin: 6px 0 0; font-size: 14px; color: var(--ink-2); }

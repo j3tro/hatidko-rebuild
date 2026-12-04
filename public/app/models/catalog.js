@@ -45,9 +45,48 @@ export function applyCatalogChanges(changes) {
       if (!store.productIds.includes(id)) store.productIds.push(id);
     }
   });
-  Object.entries(changes?.stores || {}).forEach(([id, o]) => { const s = storeById.get(id); if (s) Object.assign(s, o); });
+  Object.entries(changes?.stores || {}).forEach(([id, o]) => {
+    const s = storeById.get(id);
+    if (s) { Object.assign(s, o); return; }
+    if (!o?.name) return;
+    // A store a vendor just created.
+    const store = { ...o, productIds: o.productIds || [] };
+    stores.push(store);
+    storeById.set(id, store);
+  });
 }
 onCatalogChanges(applyCatalogChanges);
+
+/** Drop a store an admin deleted (and its products) from this app's catalog. */
+export function removeStore(id, productIds = []) {
+  applyCatalogChanges({ removed: productIds });
+  const i = stores.findIndex((s) => s.id === id);
+  if (i >= 0) stores.splice(i, 1);
+  storeById.delete(id);
+}
+
+/* ---------- badges & real ratings ---------- */
+/** Admin rules: "Popular" from N ordered, "New" for N days. */
+export const badgeRules = { popularMin: res.badges?.popularMin ?? 5, newDays: res.badges?.newDays ?? 14 };
+export const isNewProduct = (p) => p.newUntil != null && p.newUntil > Date.now();
+export const isPopularProduct = (p) => (p.sold || 0) >= badgeRules.popularMin;
+/** Badges to show on a product, in display order. */
+export const productBadges = (p) => [p.featured && 'featured', isNewProduct(p) && 'new', isPopularProduct(p) && 'popular'].filter(Boolean);
+const visibleProduct = (p) => p.available && !storeById.get(p.vendorId)?.suspended;
+/** Admin-featured products (their order), for Home and the Marketplace. */
+export const featuredProducts = (limit = 10) => products.filter((p) => p.featured && visibleProduct(p))
+  .sort((a, b) => (a.featuredSort - b.featuredSort) || (b.sold - a.sold)).slice(0, limit);
+/** Most ordered products (real orders only). */
+export const popularProducts = (limit = 8) => products.filter((p) => visibleProduct(p) && p.sold > 0).sort((a, b) => b.sold - a.sold).slice(0, limit);
+export const newProducts = (limit = 8) => products.filter((p) => visibleProduct(p) && isNewProduct(p)).sort((a, b) => b.newUntil - a.newUntil).slice(0, limit);
+const storeOrdered = (s) => (s.productIds || []).reduce((n, id) => n + (productById.get(id)?.sold || 0), 0);
+/** Admin-featured stores; when none are picked, the most ordered open stores. */
+export function featuredStores(type = null, limit = 10) {
+  const list = stores.filter((s) => !s.suspended && (!type || s.type === type));
+  const picked = list.filter((s) => s.featured);
+  if (picked.length) return picked.slice(0, limit);
+  return list.filter((s) => s.isOpen).sort((a, b) => (storeOrdered(b) - storeOrdered(a)) || (b.reviews - a.reviews)).slice(0, limit);
+}
 
 export const catalog = {
   stores, products,
@@ -88,7 +127,8 @@ export function searchProducts({ tab = 'all', q = '', category = '', tags = [], 
   const type = tabType(tab);
   const words = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
   let list = products.filter((p) =>
-    (!type || p.type === type)
+    !storeById.get(p.vendorId)?.suspended
+    && (!type || p.type === type)
     && (!category || p.category === category)
     && tags.every((t) => p.tags.includes(t))
     && words.every((w) => p.searchText.includes(w)));
@@ -101,6 +141,8 @@ export function searchProducts({ tab = 'all', q = '', category = '', tags = [], 
   if (sort === 'price-asc') list = [...list].sort((a, b) => a.price - b.price);
   else if (sort === 'price-desc') list = [...list].sort((a, b) => b.price - a.price);
   else if (sort === 'popular') list = [...list].sort((a, b) => b.sold - a.sold);
+  else if (sort === 'rating') list = [...list].sort((a, b) => (b.ratingCount ? b.rating : -1) - (a.ratingCount ? a.rating : -1) || b.ratingCount - a.ratingCount);
+  else if (sort === 'newest') list = [...list].sort((a, b) => (b.newUntil || 0) - (a.newUntil || 0) || b.id.localeCompare(a.id));
   else if (words.length) list = [...list].sort((a, b) => score(b) - score(a));
   return list;
 }

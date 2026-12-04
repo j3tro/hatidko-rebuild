@@ -54,7 +54,14 @@ export function chatScreenView({ title, subtitle, initial, tags = [], callable =
     </ol>
     <p class="chat-closed" data-chat-closed hidden role="status"></p>
     <div class="chat-quick" role="group" aria-label="Quick replies" data-chat-quick>${quick.map((q) => html`<button type="button" class="chip" data-action="chat-quick" data-text="${q}">${q}</button>`)}</div>
+    <div class="chat-attach-preview" data-attach-preview hidden data-testid="chat-photo-preview"></div>
     <form class="chat-compose" data-chat-form novalidate>
+      <div class="chat-tools">
+        <button type="button" class="icon-btn chat-tool" data-action="chat-photo" aria-label="Send a photo from your device" title="Photo" data-testid="chat-photo">${icon('image')}</button>
+        <button type="button" class="icon-btn chat-tool" data-action="chat-camera" aria-label="Take a photo with the camera" title="Camera" data-testid="chat-camera">${icon('camera')}</button>
+        <input type="file" id="chat-photo-file" accept="image/jpeg,image/png,image/webp" hidden data-testid="chat-photo-file">
+        <input type="file" id="chat-camera-file" accept="image/*" capture="environment" hidden data-testid="chat-camera-file">
+      </div>
       <label class="sr-only" for="chat-input">Message</label>
       <textarea id="chat-input" name="body" rows="1" maxlength="500" placeholder="Type a message…" autocomplete="off" enterkeyhint="send" data-testid="chat-input"></textarea>
       <button type="submit" class="chat-send" aria-label="Send message" data-testid="chat-send" disabled>${icon('send')}</button>
@@ -74,7 +81,7 @@ export function messagesView(list, { me, multi, seenId, pending = [] }) {
   const out = [];
   let lastDay = '';
   let prev = null;
-  const myLast = [...list].reverse().find((m) => m.from === me && m.kind === 'text');
+  const myLast = [...list].reverse().find((m) => m.from === me && (m.kind === 'text' || m.kind === 'photo'));
   for (const m of list) {
     const day = dayLabel(m.at);
     if (day !== lastDay) { out.push(html`<li class="chat-day"><span>${day}</span></li>`); lastDay = day; prev = null; }
@@ -89,18 +96,34 @@ export function messagesView(list, { me, multi, seenId, pending = [] }) {
     const first = !prev || prev.from !== m.from || m.at - prev.at > 5 * 60000;
     out.push(html`<li class="msg ${mine ? 'mine' : 'theirs'} ${first ? 'first' : ''}" data-id="${m.id}">
       ${!mine && first && multi ? html`<span class="msg-name">${m.name}</span>` : ''}
-      <div class="bubble">${m.body}</div>
+      ${m.kind === 'photo' ? photoBubble(m) : html`<div class="bubble">${m.body}</div>`}
       <span class="msg-meta">${m.kind === 'bot' ? html`<span class="sim-tag">Simulated reply</span>` : ''}<time>${clock(m.at)}</time>${mine && myLast && m.id === myLast.id ? (seenId >= m.id ? html` · <b class="seen">Seen</b>` : ' · Sent') : ''}</span>
     </li>`);
     prev = m;
   }
   for (const p of pending) {
     out.push(html`<li class="msg mine first ${p.failed ? 'failed' : 'sending'}" data-pending="${p.key}">
-      <div class="bubble">${p.body}</div>
+      ${p.photo ? html`<div class="bubble photo-bubble"><img class="chat-photo" src="${p.photo}" alt="Photo you are sending">${p.body ? html`<span class="photo-caption">${p.body}</span>` : ''}</div>` : html`<div class="bubble">${p.body}</div>`}
       <span class="msg-meta">${p.failed ? html`<button type="button" class="link-btn" data-action="chat-retry" data-key="${p.key}">${icon('alert')} Not sent. Tap to retry</button>` : 'Sending…'}</span>
     </li>`);
   }
   return raw(out.map(String).join(''));
+}
+
+/** A photo message: the image is loaded privately by the controller (data-photo-id). */
+function photoBubble(m) {
+  return html`<div class="bubble photo-bubble">
+    ${m.photo ? html`<button type="button" class="chat-photo-btn" data-action="chat-view-photo" data-photo-id="${m.id}" aria-label="${`Photo from ${m.name}. Open full screen`}">
+      <img class="chat-photo is-loading" alt="Photo from ${m.name}" data-photo-img="${m.id}"></button>` : html`<span class="muted">Photo unavailable</span>`}
+    ${m.body ? html`<span class="photo-caption">${m.body}</span>` : ''}
+  </div>`;
+}
+
+/** Selected photo waiting to be sent (caption = the text box). */
+export function attachPreview(src) {
+  return html`<img src="${src}" alt="Selected photo">
+    <span><strong>Photo ready to send</strong><small>Add a caption below (optional), then tap Send.</small></span>
+    <button type="button" class="icon-btn" data-action="chat-photo-clear" aria-label="Remove photo" data-testid="chat-photo-clear">${icon('x')}</button>`;
 }
 
 /* ---------- call ---------- */

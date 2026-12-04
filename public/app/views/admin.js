@@ -3,6 +3,7 @@ import { html, icon, raw } from '../core/html.js';
 import { peso, dateTime, plural } from '../core/format.js';
 import { pageHead, emptyState, field, alertBox } from './components.js';
 import { ACCOUNT_TYPES, typeLabel, VEHICLES, can, movementLabel } from '../models/admin.js';
+import { hbarChart } from './charts.js';
 
 const initials = (a) => `${(a.firstName || '?')[0]}${(a.lastName || '')[0] || ''}`.toUpperCase();
 const statusPill = (s) => html`<span class="pill ${s === 'active' ? 'pill-ok' : 'pill-bad'}">${s === 'active' ? 'Active' : 'Suspended'}</span>`;
@@ -15,6 +16,9 @@ export const ADMIN_NAV = [
   { key: 'a-accounts', label: 'Accounts', icon: 'user', path: '/admin/accounts' },
   { key: 'a-topups', label: 'Top-ups', icon: 'wallet', path: '/admin/topups' },
   { key: 'a-roles', label: 'Roles', icon: 'shield', path: '/admin/roles' },
+  { key: 'a-stores', label: 'Stores', icon: 'store', path: '/admin/stores' },
+  { key: 'a-pricing', label: 'Pricing', icon: 'tag', path: '/admin/pricing' },
+  { key: 'a-map', label: 'Map', icon: 'pin', path: '/admin/map' },
   { key: 'a-settings', label: 'Settings', icon: 'doc', path: '/admin/settings' },
 ];
 
@@ -56,6 +60,7 @@ export function adminHomeView(o, me) {
   <section class="stat-row admin-stats" aria-label="Accounts">
     ${ACCOUNT_TYPES.map((t) => html`<a class="stat" href="#/admin/accounts?type=${t.key}" data-testid="${`count-${t.key}`}"><small>${t.label}</small><strong>${n(t.key)}</strong><span>${sus(t.key) ? `${sus(t.key)} suspended` : 'all active'}</span></a>`)}
   </section>
+  <section class="insights" aria-labelledby="ins-title" data-insights></section>
   <div class="admin-grid">
     <section class="card">
       <div class="card-title-row"><h2 class="card-title">Needs review</h2>${pend ? html`<span class="pill pill-live">${plural(pend, 'top-up')}</span>` : ''}</div>
@@ -85,10 +90,33 @@ export function adminHomeView(o, me) {
   </div>`;
 }
 
-function auditList(list) {
+export const INSIGHT_PERIODS = [['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['all', 'All time']];
+
+/** Dashboard leaderboards: period chips in one row, then four ranked bar charts. */
+export function insightsView(ins, period, busy = false) {
+  const n = (word) => (v) => plural(v, word);
+  const charts = ins ? [
+    hbarChart({ id: 'services', title: 'Most used services', sub: 'Bookings, not counting cancelled ones', unit: n('booking'), emptyText: 'No bookings in this period.',
+      rows: ins.services.map((r) => ({ label: r.label, value: r.value, tip: [`${r.completed} completed`, `${peso(r.amount)} from completed`] })) }),
+    hbarChart({ id: 'stores', title: 'Top stores', sub: 'Marketplace orders', unit: n('order'), emptyText: 'No Marketplace orders in this period.',
+      rows: ins.stores.map((r) => ({ label: r.label, sub: r.key, value: r.value, href: `#/admin/stores/${r.key}`, tip: [`${r.completed} completed`, `${peso(r.amount)} in item sales`] })) }),
+    hbarChart({ id: 'drivers', title: 'Top drivers', sub: 'Completed jobs', unit: n('job'), emptyText: 'No completed jobs in this period.',
+      rows: ins.drivers.map((r) => ({ label: r.label, sub: r.sub, value: r.value, href: `#/admin/accounts/${r.userId}`, tip: [`${peso(r.amount)} earned`, r.rating != null ? `${r.rating.toFixed(1)} ★ rating` : 'No ratings yet'] })) }),
+    hbarChart({ id: 'customers', title: 'Top customers', sub: 'Bookings, not counting cancelled ones', unit: n('booking'), emptyText: 'No bookings in this period.',
+      rows: ins.customers.map((r) => ({ label: r.label, value: r.value, href: `#/admin/accounts/${r.userId}`, tip: [`${r.completed} completed`, `${peso(r.amount)} spent`] })) }),
+  ] : [];
+  return html`<div class="insights-head">
+      <h2 class="section-title" id="ins-title">Top performers</h2>
+      <div class="chips-row" role="group" aria-label="Period">${INSIGHT_PERIODS.map(([k, l]) => html`<button type="button" class="chip ${period === k ? 'active' : ''}" aria-pressed="${String(period === k)}" data-action="period" data-period="${k}" data-testid="${`period-${k}`}">${l}</button>`)}</div>
+    </div>
+    <div class="insights-grid ${busy ? 'is-busy' : ''}" aria-busy="${String(busy)}">${ins ? charts
+      : html`<div class="admin-loading" role="status"><span class="load-dots"><i></i><i></i><i></i></span> Loading charts…</div>`}</div>`;
+}
+
+export function auditList(list) {
   return list.length ? html`<ul class="audit-list" data-testid="audit-list">${list.map((a) => html`<li>
       <span class="audit-dot" aria-hidden="true"></span>
-      <div><p>${a.detail}</p><small class="muted">${a.admin} · ${dateTime(a.at)}${a.targetType === 'user' ? html` · <a href="#/admin/accounts/${a.targetId}">account #${a.targetId}</a>` : ''}</small></div>
+      <div><p>${a.detail}</p><small class="muted">${a.admin} · ${dateTime(a.at)}${a.targetType === 'user' ? html` · <a href="#/admin/accounts/${a.targetId}">account #${a.targetId}</a>` : ''}${a.targetType === 'store' ? html` · <a href="#/admin/stores/${a.targetId}">store ${a.targetId}</a>` : ''}</small></div>
     </li>`)}</ul>` : html`<p class="muted">No admin actions yet.</p>`;
 }
 
@@ -228,6 +256,7 @@ export function accountDetailView({ a, roles, stores, catalog }) {
   <div class="admin-cols">
     <div class="stack">${accountFormView({ a, roles, stores, catalog })}</div>
     <div class="stack">${money}
+      ${a.driver ? html`<section class="card" data-testid="driver-reviews"><h2 class="card-title">Rider rating & reviews</h2><div data-driver-reviews><p class="muted">Loading reviews…</p></div></section>` : ''}
       <section class="card"><h2 class="card-title">Admin activity on this account</h2>${auditList(a.audit)}</section>
     </div>
   </div>`;
@@ -379,4 +408,122 @@ export function settingsView({ s, errors = {} }) {
     ${editable ? html`<div class="form-actions"><button type="submit" class="btn btn-primary" data-testid="save-settings">${icon('check')} Save settings</button></div>`
       : html`<p class="muted">Your admin role can view these settings but not change them.</p>`}
   </form>`;
+}
+
+/* ---------------- pricing & fares ---------------- */
+
+const SIZE_NAMES = { small: 'Small', medium: 'Medium', large: 'Large' };
+
+/** One number input bound to a rates path (name = path, e.g. "vehicles.car.base"). */
+function rateInput(path, value, { label, prefix = '₱', step = 1, min = 0, max, suffix = '', hint = '', errors = {}, compact = false, testid } = {}) {
+  const id = `r-${path.replace(/\./g, '-')}`;
+  return html`<div class="field rate-field ${compact ? 'compact' : ''} ${errors[path] ? 'has-error' : ''}">
+    ${label ? html`<label for="${id}">${label}</label>` : ''}
+    <div class="rate-input">${prefix ? html`<span class="affix">${prefix}</span>` : ''}<input id="${id}" name="${path}" type="number" inputmode="decimal" step="${step}" min="${min}" ${max != null ? raw(`max="${max}"`) : ''} value="${value}" data-rate="${path}" data-testid="${testid || id}" ${compact && !label ? raw(`aria-label="${path}"`) : ''}>${suffix ? html`<span class="affix">${suffix}</span>` : ''}</div>
+    ${hint ? html`<p class="hint">${hint}</p>` : ''}
+    <p class="err" ${errors[path] ? '' : raw('hidden')}>${errors[path] || ''}</p></div>`;
+}
+
+export function pricingView({ p, errors = {}, km = 5 }) {
+  const r = p.rates;
+  const editable = can('pricing.manage');
+  const dis = editable ? '' : raw('disabled');
+  const lim = (k) => p.limits[k] || {};
+  return html`${pageHead('Pricing & fares', { sub: 'What customers pay. Changes apply to new bookings; bookings already made keep their price.' })}
+  ${p.updated ? html`<p class="muted small" data-testid="pricing-updated">Last changed ${dateTime(p.updated.at)}${p.updated.by ? ` by ${p.updated.by}` : ''}.</p>` : html`<p class="muted small">Using the built-in sample fares (never changed).</p>`}
+  <div class="admin-cols pricing-cols">
+    <form class="admin-form" novalidate data-testid="pricing-form">
+      <fieldset class="card stack" ${dis}>
+        <div class="card-title-row"><h2 class="card-title">Peak pricing</h2>${r.surge.multiplier > 1 ? html`<span class="pill pill-live" data-testid="surge-pill">On · ×${r.surge.multiplier}</span>` : html`<span class="pill">Off</span>`}</div>
+        <p class="muted small">Multiplies the distance-based fares (rides, Padala, and the Pabili and Marketplace delivery fees), e.g. during rain or rush hour. Fixed fees (service fees, parcel size, weight, fragile) are not multiplied. Set ×1 to turn it off.</p>
+        <div class="grid-2">
+          ${rateInput('surge.multiplier', r.surge.multiplier, { label: 'Multiplier', prefix: '×', step: 0.05, min: lim('surge.multiplier').min, max: lim('surge.multiplier').max, errors, testid: 'p-surge' })}
+          <div class="field ${errors['surge.label'] ? 'has-error' : ''}"><label for="r-surge-label">Reason shown to customers (optional)</label>
+            <input id="r-surge-label" name="surge.label" maxlength="40" value="${r.surge.label}" placeholder="e.g. Rainy day" data-rate-text="surge.label" data-testid="p-surge-label">
+            <p class="err" ${errors['surge.label'] ? '' : raw('hidden')}>${errors['surge.label'] || ''}</p></div>
+        </div>
+        <div class="chips-row" role="group" aria-label="Quick multiplier">${[1, 1.2, 1.5, 2].map((m) => html`<button type="button" class="chip ${Number(r.surge.multiplier) === m ? 'active' : ''}" data-surge="${m}">${m === 1 ? 'Off' : `×${m}`}</button>`)}</div>
+      </fieldset>
+
+      <fieldset class="card stack" ${dis}>
+        <h2 class="card-title">Vehicle fares</h2>
+        <p class="muted small">Ride fare = base + per km × distance (× peak), never below the minimum fare. Padala uses the same base and per km, plus the parcel fees below. Turn a vehicle off to stop offering it.</p>
+        <p class="err" ${errors.vehicles ? '' : raw('hidden')} data-testid="vehicles-error">${errors.vehicles || ''}</p>
+        <div class="fare-table" role="table" aria-label="Vehicle fares">
+          <div class="fare-row head" role="row"><span role="columnheader">Vehicle</span><span role="columnheader">Base</span><span role="columnheader">Per km</span><span role="columnheader">Min fare</span><span role="columnheader">Offer for</span></div>
+          ${p.vehicles.map((v) => {
+            const x = r.vehicles[v.code];
+            return html`<div class="fare-row" role="row" data-testid="${`vehicle-${v.code}`}">
+              <span class="fare-veh" role="cell"><span class="v-ico">${icon(v.code === 'car' ? 'car' : v.code === 'tricycle' ? 'tricycle' : 'ride')}</span><span><strong>${v.name}</strong><small class="muted block">${plural(v.seats, 'seat')}</small></span></span>
+              <span role="cell" data-label="Base">${rateInput(`vehicles.${v.code}.base`, x.base, { compact: true, max: lim('vehicle.base').max, errors })}</span>
+              <span role="cell" data-label="Per km">${rateInput(`vehicles.${v.code}.perKm`, x.perKm, { compact: true, step: 0.5, max: lim('vehicle.perKm').max, errors })}</span>
+              <span role="cell" data-label="Min fare">${rateInput(`vehicles.${v.code}.minFare`, x.minFare, { compact: true, max: lim('vehicle.minFare').max, errors })}</span>
+              <span class="fare-toggles" role="cell" data-label="Offer for">
+                <label class="check"><input type="checkbox" name="${`vehicles.${v.code}.ride`}" data-rate-bool ${x.ride ? raw('checked') : ''} data-testid="${`p-${v.code}-ride`}"> Ride</label>
+                ${v.padalaEligible ? html`<label class="check"><input type="checkbox" name="${`vehicles.${v.code}.padala`}" data-rate-bool ${x.padala ? raw('checked') : ''} data-testid="${`p-${v.code}-padala`}"> Padala</label>`
+                  : html`<small class="muted" title="Padala uses e-bikes, motorcycles and cars">No Padala</small>`}
+              </span></div>`;
+          })}
+        </div>
+      </fieldset>
+
+      <fieldset class="card stack" ${dis}>
+        <h2 class="card-title">Pabili (buy & deliver)</h2>
+        <p class="muted small">Delivery fee = base for the first included km, then per km (× peak). The service fee is added once per request.</p>
+        <div class="grid-3">
+          ${rateInput('pabili.deliveryBase', r.pabili.deliveryBase, { label: 'Delivery base', max: lim('pabili.deliveryBase').max, errors })}
+          ${rateInput('pabili.includedKm', r.pabili.includedKm, { label: 'Included distance', prefix: '', suffix: 'km', step: 0.5, max: lim('pabili.includedKm').max, errors })}
+          ${rateInput('pabili.perKm', r.pabili.perKm, { label: 'Per km after that', step: 0.5, max: lim('pabili.perKm').max, errors })}
+          ${rateInput('pabili.fixedFee', r.pabili.fixedFee, { label: 'Pabili service fee', max: lim('pabili.fixedFee').max, errors, testid: 'p-pabili-fee' })}
+          ${rateInput('pabili.maxPurchase', r.pabili.maxPurchase, { label: 'Maximum item budget', step: 50, min: lim('pabili.maxPurchase').min, max: lim('pabili.maxPurchase').max, errors })}
+          ${rateInput('pabili.maxItems', r.pabili.maxItems, { label: 'Maximum items', prefix: '', min: 1, max: lim('pabili.maxItems').max, errors })}
+        </div>
+      </fieldset>
+
+      <fieldset class="card stack" ${dis}>
+        <h2 class="card-title">Padala (parcels)</h2>
+        <p class="muted small">Delivery fare comes from the vehicle above. These fees are added on top.</p>
+        <div class="grid-3">
+          ${Object.keys(r.padala.sizes).map((s) => rateInput(`padala.sizes.${s}`, r.padala.sizes[s], { label: `${SIZE_NAMES[s] || s} parcel`, max: lim('padala.size').max, errors }))}
+          ${rateInput('padala.freeKg', r.padala.freeKg, { label: 'Included weight', prefix: '', suffix: 'kg', step: 0.5, max: lim('padala.freeKg').max, errors })}
+          ${rateInput('padala.perKg', r.padala.perKg, { label: 'Per extra kg', step: 0.5, max: lim('padala.perKg').max, errors })}
+          ${rateInput('padala.fragileFee', r.padala.fragileFee, { label: 'Fragile handling', max: lim('padala.fragileFee').max, errors })}
+          ${rateInput('padala.maxKg', r.padala.maxKg, { label: 'Maximum weight', prefix: '', suffix: 'kg', min: 1, max: lim('padala.maxKg').max, errors })}
+        </div>
+      </fieldset>
+
+      <fieldset class="card stack" ${dis}>
+        <h2 class="card-title">Marketplace</h2>
+        <p class="muted small">The customer pays both. Delivery is priced by road distance from the store's pin to the customer's pin (× peak): the base covers the first included km, then per km. With several stores, each store's delivery is charged; the service fee only once. Stores receive the full item price.</p>
+        <div class="grid-3">
+          ${rateInput('market.deliveryBase', r.market.deliveryBase, { label: 'Delivery base', max: lim('market.deliveryBase').max, errors, testid: 'p-market-base' })}
+          ${rateInput('market.includedKm', r.market.includedKm, { label: 'Included distance', prefix: '', suffix: 'km', step: 0.5, max: lim('market.includedKm').max, errors })}
+          ${rateInput('market.perKm', r.market.perKm, { label: 'Per km after that', step: 0.5, max: lim('market.perKm').max, errors, testid: 'p-market-perkm' })}
+          ${rateInput('market.serviceFee', r.market.serviceFee, { label: 'Service fee per checkout', max: lim('market.serviceFee').max, errors, testid: 'p-market-fee' })}
+        </div>
+      </fieldset>
+
+      ${editable ? html`<div class="form-actions sticky-save">
+          <button type="submit" class="btn btn-primary" data-testid="save-pricing">${icon('check')} Save fares</button>
+          <button type="button" class="btn btn-ghost" data-action="revert" data-testid="revert-pricing" hidden>Undo changes</button>
+          <button type="button" class="btn btn-soft btn-sm" data-action="defaults" data-testid="defaults-pricing">Fill in sample fares</button>
+          <span class="muted small" data-dirty hidden>Unsaved changes</span></div>`
+        : html`<p class="muted">Your admin role can view the fares but not change them. Ask a super admin for the "Manage pricing & fares" permission.</p>`}
+    </form>
+
+    <aside class="stack pricing-side">
+      <section class="card stack fare-calc" data-testid="fare-calc">
+        <h2 class="card-title">Fare calculator</h2>
+        <p class="muted small">Updates as you type, before saving.</p>
+        <div class="field"><label for="calc-km">Trip distance</label>
+          <div class="rate-input"><input id="calc-km" type="number" min="0.5" max="50" step="0.5" value="${km}" data-testid="calc-km"><span class="affix">km</span></div></div>
+        <div data-calc></div>
+      </section>
+    </aside>
+  </div>`;
+}
+
+/** Live preview of fares for the calculator (uses the same formulas as the server). */
+export function fareCalcView(rows) {
+  return html`<dl class="calc-list">${rows.map((g) => html`<div class="calc-group"><dt>${g.title}</dt>${g.items.map((it) => html`<dd><span>${it.label}</span><b data-testid="${it.testid || ''}">${it.value}</b></dd>`)}</div>`)}</dl>`;
 }

@@ -1,6 +1,6 @@
 import { html, icon, raw } from '../core/html.js';
 import { peso } from '../core/format.js';
-import { VEHICLES, PAYMENT_METHODS, rideFare } from '../models/pricing.js';
+import { VEHICLES, PAYMENT_METHODS, rideFare, rideVehicles, surgeOn, surgeLabel } from '../models/pricing.js';
 import { pageHead, steps, summaryRows, demoOutcome, field } from './components.js';
 import { routeFields, paymentField, routeSummary } from './booking-shared.js';
 
@@ -12,16 +12,18 @@ export function rideFormView(d, route) {
     <section class="card">
       <h2 class="card-title">Choose your ride</h2>
       <div class="vehicle-list" role="radiogroup" aria-label="Ride option">
-        ${VEHICLES.map((v) => {
+        ${rideVehicles().map((v, i, list) => {
           const fare = route ? rideFare(v.code, route.km).total : null;
-          return html`<label class="vehicle ${d.vehicle === v.code ? 'selected' : ''}">
-            <input type="radio" name="vehicle" value="${v.code}" ${d.vehicle === v.code ? raw('checked') : ''}>
+          const on = d.vehicle === v.code || (i === 0 && !list.some((x) => x.code === d.vehicle));
+          return html`<label class="vehicle ${on ? 'selected' : ''}">
+            <input type="radio" name="vehicle" value="${v.code}" ${on ? raw('checked') : ''}>
             <span class="v-ico">${icon(v.code === 'car' ? 'car' : v.code === 'tricycle' ? 'tricycle' : 'ride')}</span>
             <span class="v-text"><strong>${v.name}</strong><small>${v.note} · ${v.seats} seat${v.seats > 1 ? 's' : ''} · ${v.eta} min away</small></span>
             <span class="v-fare" data-testid="fare-${v.code}">${fare ? peso(fare) : '—'}</span>
           </label>`;
         })}
       </div>
+      ${surgeOn() ? html`<p class="surge-note" data-testid="surge-note">${icon('alert')} ${surgeLabel()} applies to the distance fare.</p>` : ''}
       <p class="hint" id="fare-hint">${route ? `Sample fare for ${route.km} km ${route.source === 'osrm' ? 'by road' : '(estimated)'}. Final fare may vary.` : 'Set pickup and destination to see sample fares.'}</p>
     </section>
     <section class="card">
@@ -37,22 +39,29 @@ export function rideFormView(d, route) {
   </form>`;
 }
 
-export function rideReviewView(d, route, signedIn) {
+/** The price card of the review screen; redrawn in place when admins change the fares. */
+export function rideFareCard(d, route) {
   const v = VEHICLES.find((x) => x.code === d.vehicle);
   const fare = rideFare(d.vehicle, route.km);
-  return html`${pageHead('Review your ride', { back: '#/ride' })}
-  ${steps(['Trip', 'Review', 'Track'], 1)}
-  <div class="stack" data-testid="ride-review">
-    <section class="card">${routeSummary(d, route.km, route.minutes, route.source)}</section>
-    <section class="card">
+  return html`<section class="card" data-fare-summary>
       ${summaryRows([
         ['Ride option', `${v.name} · ${d.passengers} passenger${d.passengers > 1 ? 's' : ''}`],
         ['Payment', PAYMENT_METHODS.find((p) => p.code === d.payment)?.name],
         d.notes && ['Note', d.notes],
         ['Base fare', peso(fare.base)],
         ['Distance (' + route.km + ' km)', peso(fare.distance)],
+        fare.surge && [surgeLabel(), peso(fare.surge)],
+        fare.minFare && [`Minimum ${v.name} fare`, peso(fare.minFare)],
       ], 'Estimated fare', fare.total)}
-    </section>
+    </section>`;
+}
+
+export function rideReviewView(d, route, signedIn) {
+  return html`${pageHead('Review your ride', { back: '#/ride' })}
+  ${steps(['Trip', 'Review', 'Track'], 1)}
+  <div class="stack" data-testid="ride-review">
+    <section class="card">${routeSummary(d, route.km, route.minutes, route.source)}</section>
+    ${rideFareCard(d, route)}
     ${demoOutcome()}
     <div class="form-alert" aria-live="assertive"></div>
     <div class="sticky-cta">

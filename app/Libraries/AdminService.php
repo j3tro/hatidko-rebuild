@@ -58,6 +58,57 @@ class AdminService
         ];
     }
 
+    /** Periods the dashboard charts can show. */
+    public const PERIODS = ['7d' => 7, '30d' => 30, 'all' => null];
+
+    /**
+     * Dashboard leaderboards for a period: services by bookings, stores by
+     * orders, drivers by completed jobs, customers by bookings. Cancelled and
+     * "no rider found" bookings never count. Top 8 of each.
+     */
+    public function insights(string $period = '30d'): array
+    {
+        $days  = array_key_exists($period, self::PERIODS) ? self::PERIODS[$period] : 30;
+        $since = $days ? (int) ((strtotime('today') - ($days - 1) * 86400) * 1000) : 0;
+        $not   = "b.status NOT IN ('cancelled', 'no_rider_found')";
+        $q     = fn (string $sql) => $this->db->query($sql, [$since])->getResultArray();
+        $num   = static fn ($v) => Pricing::num((float) $v);
+        $names = ['ride' => 'Ride', 'padala' => 'Padala', 'pabili' => 'Pabili', 'order' => 'Marketplace'];
+
+        $services = [];
+        foreach ($q("SELECT b.service, COUNT(*) AS n, SUM(b.status = 'completed') AS done, COALESCE(SUM(CASE WHEN b.status = 'completed' THEN b.total END), 0) AS gmv
+            FROM bookings b WHERE {$not} AND b.created_ms >= ? GROUP BY b.service") as $r) {
+            $services[$r['service']] = ['key' => $r['service'], 'label' => $names[$r['service']] ?? $r['service'], 'value' => (int) $r['n'], 'completed' => (int) $r['done'], 'amount' => $num($r['gmv'])];
+        }
+        foreach ($names as $k => $label) { // every service shows, even with no bookings yet
+            $services[$k] ??= ['key' => $k, 'label' => $label, 'value' => 0, 'completed' => 0, 'amount' => 0];
+        }
+        usort($services, static fn ($a, $b) => $b['value'] <=> $a['value'] ?: strcmp($a['label'], $b['label']));
+
+        $stores = array_map(static fn ($r) => ['key' => $r['id'], 'label' => $r['name'], 'value' => (int) $r['n'], 'completed' => (int) $r['done'], 'amount' => $num($r['sales'])],
+            $q("SELECT s.id, s.name, COUNT(*) AS n, SUM(b.status = 'completed') AS done,
+                COALESCE(SUM(CASE WHEN b.status = 'completed' THEN CAST(JSON_UNQUOTE(JSON_EXTRACT(b.details, '$.subtotal')) AS DECIMAL(10,2)) END), 0) AS sales
+                FROM bookings b JOIN stores s ON s.id = b.store_id WHERE b.service = 'order' AND {$not} AND b.created_ms >= ?
+                GROUP BY s.id, s.name ORDER BY n DESC, sales DESC, s.name LIMIT 8"));
+
+        $drivers = array_map(static fn ($r) => ['key' => $r['id'], 'label' => trim($r['first_name'] . ' ' . $r['last_name']), 'sub' => $r['id'], 'userId' => (int) $r['user_id'],
+            'value' => (int) $r['n'], 'amount' => $num($r['earned']), 'rating' => $r['rating'] !== null ? round((float) $r['rating'], 1) : null],
+            $q("SELECT d.id, d.user_id, d.rating, u.first_name, u.last_name, COUNT(*) AS n, COALESCE(SUM(b.earning), 0) AS earned
+                FROM bookings b JOIN drivers d ON d.id = b.driver_id JOIN users u ON u.id = d.user_id
+                WHERE b.status = 'completed' AND COALESCE(b.completed_ms, b.created_ms) >= ?
+                GROUP BY d.id, d.user_id, d.rating, u.first_name, u.last_name ORDER BY n DESC, earned DESC LIMIT 8"));
+
+        $customers = array_map(static fn ($r) => ['key' => (string) $r['id'], 'label' => trim($r['first_name'] . ' ' . $r['last_name']), 'userId' => (int) $r['id'],
+            'value' => (int) $r['n'], 'completed' => (int) $r['done'], 'amount' => $num($r['spent'])],
+            $q("SELECT u.id, u.first_name, u.last_name, COUNT(*) AS n, SUM(b.status = 'completed') AS done,
+                COALESCE(SUM(CASE WHEN b.status = 'completed' THEN b.total END), 0) AS spent
+                FROM bookings b JOIN users u ON u.id = b.customer_id WHERE {$not} AND b.created_ms >= ?
+                GROUP BY u.id, u.first_name, u.last_name ORDER BY n DESC, spent DESC LIMIT 8"));
+
+        return ['period' => array_key_exists($period, self::PERIODS) ? $period : '30d', 'since' => $since ?: null,
+            'services' => array_values($services), 'stores' => $stores, 'drivers' => $drivers, 'customers' => $customers];
+    }
+
     /** Counts for the admin app badge (sync). */
     public function pendingCounts(): array
     {

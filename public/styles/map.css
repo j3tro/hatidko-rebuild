@@ -19,8 +19,8 @@
 /* MapLibre controls, restyled to match the app */
 .hk-map .maplibregl-ctrl-group { border-radius: var(--r-sm); box-shadow: var(--shadow-2); overflow: hidden; border: 1px solid var(--line); }
 .hk-map .maplibregl-ctrl-group button { width: 38px; height: 38px; }
-.hk-map .maplibregl-ctrl-attrib { font-size: 10.5px; }
-.hk-map .maplibregl-ctrl-attrib.maplibregl-compact { background: rgba(255, 255, 255, .85); }
+.hk-map .maplibregl-ctrl-attrib, .hk-map .maplibregl-ctrl-logo { display: none !important; }
+.hk-map .map-credit { position: absolute; left: 6px; bottom: 4px; z-index: 2; font-size: 9.5px; line-height: 1.4; padding: 0 4px; border-radius: 4px; background: rgba(255, 255, 255, .7); color: #555; pointer-events: none; user-select: none; }
 
 /* Floating round buttons on maps */
 .map-fab {
@@ -71,7 +71,7 @@
 .field-pin { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--green-50); color: var(--green-700); display: grid; place-items: center; cursor: pointer; }
 .field-pin:hover { background: var(--green-100); }
 .field-pin .i { width: 20px; height: 20px; }
-.place-pop { position: absolute; left: 0; right: 0; top: calc(100% - 4px); z-index: 60; background: #fff; border: 1px solid var(--line-2); border-radius: var(--r-sm); box-shadow: var(--shadow-3); max-height: 320px; overflow-y: auto; }
+.place-pop { position: absolute; left: 0; right: 0; top: calc(100% - 4px); z-index: 60; background: #fff; border: 1px solid var(--line-2); border-radius: var(--r-sm); box-shadow: var(--shadow-3); max-height: 320px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
 .field > .place-pop, .place-input + .place-pop { top: auto; }
 .place-pop ul { list-style: none; margin: 0; padding: 6px; }
 .place-title { padding: 8px 10px; font-size: 13px; color: var(--muted); }

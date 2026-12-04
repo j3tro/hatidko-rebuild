@@ -3,9 +3,9 @@
 import { $, html, icon } from '../core/html.js';
 import { go } from '../core/router.js';
 import { state, subscribe } from '../core/store.js';
-import { vendorHomeView, vendorOrdersView, vendorMenuView, vendorSalesView, vendorStoreView, vendorProductView, vendorLocationView } from '../views/vendor.js';
+import { vendorHomeView, vendorOrdersView, vendorMenuView, vendorSalesView, vendorStoreView, vendorProductView, vendorLocationView, vendorNewStoreView, myStoresList } from '../views/vendor.js';
 import { img } from '../views/components.js';
-import { myStore, storeOrders, ORDER_TABS, salesSummary, menuFor, setStoreOpen, saveStoreLocation, storeAddressLine, setProductAvailable, setProductPrice, validatePrice, REJECT_REASONS, createProduct, updateProduct, deleteProduct, categoriesForStore, validateProductInput } from '../models/vendor.js';
+import { myStore, storeOrders, ORDER_TABS, salesSummary, menuFor, setStoreOpen, saveStoreLocation, storeAddressLine, setProductAvailable, setProductPrice, validatePrice, REJECT_REASONS, createStore, switchStore, listMyStores, updateMyStore, openBlockers, MAX_STORES, createProduct, updateProduct, deleteProduct, categoriesForStore, validateProductInput } from '../models/vendor.js';
 import { vendorAccept, vendorPreparing, vendorReady, vendorReject } from '../models/bookings.js';
 import { getProduct } from '../models/catalog.js';
 import { readImageFile } from '../core/image.js';
@@ -15,6 +15,7 @@ import { placeCall, openChat } from './call.js';
 import { createMap } from '../core/map.js';
 import { reverseGeocode, currentPosition } from '../core/places.js';
 import { wirePlaceInput } from './map-picker.js';
+import { storeProfileEditor } from './store-profile.js';
 
 function live(render, key) {
   let last = key();
@@ -51,18 +52,30 @@ async function orderAction(t) {
   if (a === 'ready') { const r = await vendorReady(id); toast(r.ok ? 'Ready for pickup. Riders have been notified.' : r.error, r.ok ? 'success' : 'error'); }
 }
 
+/** Signed in as a vendor AND managing a store; a new vendor is sent to create one. */
+function requireStore() {
+  if (!requireRole('vendor')) return false;
+  if (myStore()) return true;
+  go('/vendor/store/new', null, { replace: true });
+  return false;
+}
+
 async function toggleStore(store) {
   if (store.isOpen) {
     const ok = await confirmDialog({ title: 'Close your store?', body: 'Customers will not be able to add your products to their cart until you open again. Orders already placed stay active.', confirm: 'Close store', danger: true });
     if (!ok) return;
   }
   const r = await setStoreOpen(store.id, !store.isOpen);
-  if (!r.ok) { toast(r.error, 'error'); return; }
+  if (!r.ok) {
+    toast(r.error, 'error');
+    if (r.reason === 'no_location') go('/vendor/store/location');
+    return;
+  }
   toast(store.isOpen ? 'Store is open. Customers can order now.' : 'Store is closed.', 'info');
 }
 
 export function mountVendorHome(root) {
-  if (!requireRole('vendor')) return;
+  if (!requireStore()) return;
   let seen = new Set(storeOrders(myStore().id).filter(ORDER_TABS.new).map((b) => b.id));
   const render = () => {
     const store = myStore();
@@ -70,7 +83,7 @@ export function mountVendorHome(root) {
     const fresh = orders.filter(ORDER_TABS.new);
     if (fresh.some((b) => !seen.has(b.id))) toast(`New order · ${fresh.find((b) => !seen.has(b.id)).id}`, 'success');
     seen = new Set(fresh.map((b) => b.id));
-    root.innerHTML = vendorHomeView({ store, sum: salesSummary(store.id), fresh, active: orders.filter((b) => ['accepted', 'preparing', 'ready'].includes(b.status)), acc: state.session });
+    root.innerHTML = vendorHomeView({ store, blockers: openBlockers(store), sum: salesSummary(store.id), fresh, active: orders.filter((b) => ['accepted', 'preparing', 'ready'].includes(b.status)), acc: state.session });
   };
   const stop = live(render, ordersKey);
   root.addEventListener('click', (e) => {
@@ -83,7 +96,7 @@ export function mountVendorHome(root) {
 }
 
 export function mountVendorOrders(root, { query }) {
-  if (!requireRole('vendor')) return;
+  if (!requireStore()) return;
   const tab = ORDER_TABS[query.tab] ? query.tab : 'new';
   const render = () => {
     const orders = storeOrders(myStore().id);
@@ -96,7 +109,7 @@ export function mountVendorOrders(root, { query }) {
 }
 
 export function mountVendorMenu(root) {
-  if (!requireRole('vendor')) return;
+  if (!requireStore()) return;
   const ui = { q: '', filter: 'all', cat: '' };
   const render = () => {
     const store = myStore();
@@ -147,17 +160,25 @@ export function mountVendorMenu(root) {
 
 /** Add/edit a product, including a device upload or rear-camera photo. */
 export function mountVendorProduct(root, { params }) {
-  if (!requireRole('vendor')) return;
+  if (!requireStore()) return;
   const store = myStore();
   if (!store) { go('/vendor', null, { replace: true }); return; }
 
-  const editing = Boolean(params.id);
-  const product = editing ? getProduct(params.id) : null;
-  if (editing && (!product || product.vendorId !== store.id)) {
+  const product = params.id ? getProduct(params.id) : null;
+  if (params.id && (!product || product.vendorId !== store.id)) {
     toast('That product is no longer on your menu.', 'error');
     go('/vendor/menu', null, { replace: true });
     return;
   }
+  return productEditor(root, { store, product, back: '/vendor/menu', save: { create: createProduct, update: updateProduct, del: deleteProduct } });
+}
+
+/**
+ * Add/edit product form, shared by the vendor app (own store) and the admin
+ * console (any store). `save` = { create(body), update(id, body), del(id) }.
+ */
+export function productEditor(root, { store, product, back, save }) {
+  const editing = Boolean(product);
 
   const categories = categoriesForStore(store.type);
   const values = {
@@ -173,7 +194,7 @@ export function mountVendorProduct(root, { params }) {
   };
   let imageChanged = false;
 
-  root.innerHTML = vendorProductView({ store, mode: editing ? 'edit' : 'new', values, categories });
+  root.innerHTML = vendorProductView({ store, mode: editing ? 'edit' : 'new', values, categories, back });
   const form = $('form.prod-form', root);
 
   const paintPreview = () => {
@@ -226,7 +247,7 @@ export function mountVendorProduct(root, { params }) {
 
     const btn = $('[data-testid=save-product]', form);
     setLoading(btn, true, editing ? 'Saving…' : 'Adding…');
-    const r = editing ? await updateProduct(product.id, body) : await createProduct(body);
+    const r = editing ? await save.update(product.id, body) : await save.create(body);
     setLoading(btn, false);
 
     if (!r.ok) {
@@ -234,8 +255,8 @@ export function mountVendorProduct(root, { params }) {
       toast(r.error || 'This product could not be saved. Try again.', 'error');
       return;
     }
-    toast(editing ? `${body.name} was updated.` : `${body.name} was added to your menu.`, 'success');
-    go('/vendor/menu');
+    toast(editing ? `${body.name} was updated.` : `${body.name} was added to the menu.`, 'success');
+    go(back);
   });
 
   $('[data-action=delete]', root)?.addEventListener('click', async () => {
@@ -245,22 +266,22 @@ export function mountVendorProduct(root, { params }) {
       confirm: 'Delete product', danger: true,
     });
     if (!ok) return;
-    const r = await deleteProduct(product.id);
+    const r = await save.del(product.id);
     if (!r.ok) { toast(r.error || 'This product could not be deleted.', 'error'); return; }
-    toast(`${product.name} was removed from your menu.`, 'info');
-    go('/vendor/menu');
+    toast(`${product.name} was removed from the menu.`, 'info');
+    go(back);
   });
 
   return null;
 }
 
 export function mountVendorSales(root) {
-  if (!requireRole('vendor')) return;
+  if (!requireStore()) return;
   return live(() => { root.innerHTML = vendorSalesView({ store: myStore(), sum: salesSummary(myStore().id) }); }, ordersKey);
 }
 
 export function mountVendorStore(root) {
-  if (!requireRole('vendor')) return;
+  if (!requireStore()) return;
   // Static preview map of the store pin, kept across live re-renders.
   const mapEl = document.createElement('div');
   mapEl.className = 'store-loc-map';
@@ -278,12 +299,30 @@ export function mountVendorStore(root) {
       preview.marker('store', [store.lat, store.lng], { kind: 'store', tone: store.type === 'food' ? 'orange' : 'green' });
     } catch { mapEl.classList.add('no-map'); }
   };
+  // "Your stores": fetched once per visit, redrawn into its slot after each render.
+  let mine = null;
+  const drawStores = () => {
+    const slot = root.querySelector('[data-my-stores]');
+    if (slot && mine) slot.innerHTML = String(myStoresList({ stores: mine, current: state.session?.storeId, max: MAX_STORES }));
+  };
   const stop = live(() => {
     const store = myStore();
-    root.innerHTML = vendorStoreView({ store, acc: state.session, productCount: menuFor(store.id).length, addressLine: storeAddressLine(store) });
+    root.innerHTML = vendorStoreView({ store, acc: state.session, blockers: openBlockers(store), productCount: menuFor(store.id).length, addressLine: storeAddressLine(store) });
     showPreview(store);
-  }, ordersKey);
-  root.addEventListener('click', (e) => { if (e.target.closest('[data-action=toggle-open]')) toggleStore(myStore()); });
+    drawStores();
+  }, () => `${ordersKey()}@${state.session?.storeId}`);
+  listMyStores().then((r) => { if (r.ok) { mine = r.stores; drawStores(); } });
+  root.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-action=toggle-open]')) { toggleStore(myStore()); return; }
+    const sw = e.target.closest('[data-action=switch-store]');
+    if (sw) {
+      sw.disabled = true;
+      const r = await switchStore(sw.dataset.id);
+      if (!r.ok) { sw.disabled = false; toast(r.error, 'error'); return; }
+      toast(`Now managing ${myStore()?.name || sw.dataset.id}.`, 'success');
+      go('/vendor');
+    }
+  });
   return () => { stop(); preview?.destroy(); };
 }
 
@@ -292,10 +331,15 @@ export function mountVendorStore(root) {
  * click or drag the pin, address fields filled from the pin, then save.
  */
 export function mountVendorLocation(root) {
-  if (!requireRole('vendor')) return;
+  if (!requireStore()) return;
   const store = myStore();
   if (!store) { go('/vendor', null, { replace: true }); return; }
-  root.innerHTML = vendorLocationView(store);
+  return locationEditor(root, { store, back: '/vendor/store', save: saveStoreLocation });
+}
+
+/** Store pin + address editor, shared by the vendor app and the admin console. */
+export function locationEditor(root, { store, back, save }) {
+  root.innerHTML = vendorLocationView(store, back);
   const form = $('#loc-form', root);
   const dirty = new Set(); // address fields the vendor typed into: never overwritten by the pin
   let ll = store.lat != null ? [store.lat, store.lng] : null;
@@ -352,12 +396,62 @@ export function mountVendorLocation(root) {
     if (!showErrors(form, errors)) return;
     const btn = $('[data-testid=save-store-location]', root);
     setLoading(btn, true, 'Saving…');
-    const res = await saveStoreLocation({ lat: ll[0], lng: ll[1], street: d.street, barangay: d.barangay, city: d.city, province: d.province, postalCode: d.postalCode, landmark: d.landmark });
+    const res = await save({ lat: ll[0], lng: ll[1], street: d.street, barangay: d.barangay, city: d.city, province: d.province, postalCode: d.postalCode, landmark: d.landmark });
     setLoading(btn, false);
     if (!res.ok) { if (res.fields) showErrors(form, res.fields); $('.form-alert', root).innerHTML = `<div class="alert alert-error" role="alert">${res.error.replace(/[<>&]/g, '')}</div>`; return; }
     toast('Store location saved. Customers and riders now see the new pin.', 'success');
-    go('/vendor/store');
+    go(back);
   });
 
   return () => { unwire(); map?.destroy(); };
+}
+
+/** Edit the current store's profile and cover photo. */
+export function mountVendorStoreEdit(root) {
+  if (!requireStore()) return;
+  return storeProfileEditor(root, { store: myStore(), back: '/vendor/store', save: updateMyStore });
+}
+
+/** Create a store (a new vendor's first step, or "Add another store"). */
+export function mountVendorNewStore(root) {
+  if (!requireRole('vendor')) return;
+  const first = !myStore();
+  const values = { name: '', type: '', category: '', etaMin: 20 };
+  const render = (errors = {}) => {
+    root.innerHTML = vendorNewStoreView({ values, categories: values.type ? categoriesForStore(values.type) : [], first, errors });
+  };
+  render();
+  const form = () => $('#store-form', root);
+  root.addEventListener('input', (e) => { if (e.target.name === 'name') values.name = e.target.value; });
+  root.addEventListener('change', (e) => {
+    const { name, value } = e.target;
+    if (name === 'etaMin') values.etaMin = value;
+    if (name === 'category') values.category = value;
+    if (name === 'type' && value !== values.type) {
+      values.type = value; values.category = '';
+      render();
+      root.querySelector(`[name=type][value=${value}]`)?.focus();
+    }
+  });
+  root.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = form();
+    const errors = {};
+    if (values.name.trim().length < 3 || values.name.trim().length > 60) errors.name = 'Store name needs 3 to 60 characters.';
+    if (!values.type) errors.type = 'Choose whether you sell food or items.';
+    else if (!values.category) errors.category = 'Choose a category for your store.';
+    if (!showErrors(f, errors)) return;
+    const btn = f.querySelector('[type=submit]');
+    setLoading(btn, true, 'Creating store…');
+    const r = await createStore({ name: values.name.trim(), type: values.type, category: values.category, etaMin: Number(values.etaMin) });
+    setLoading(btn, false);
+    if (!r.ok) {
+      if (r.fields && Object.keys(r.fields).length) showErrors(form(), r.fields);
+      else $('.form-alert', form()).innerHTML = `<div class="alert alert-error" role="alert">${String(r.error || 'We could not create your store.').replace(/[<>&]/g, '')}</div>`;
+      return;
+    }
+    toast(`${r.store.name} is created. Next, pin its location.`, 'success');
+    go('/vendor/store/location');
+  });
+  return null;
 }

@@ -13,7 +13,7 @@ import { getBooking } from './models/bookings.js';
 import { incomingJobs, setOnline } from './models/driver.js';
 import { myStore, storeOrders, ORDER_TABS } from './models/vendor.js';
 import { toast, wireImageFallbacks } from './controllers/ui.js';
-import { mountSignIn, mountSignUp, mountPartnerSignIn } from './controllers/auth.js';
+import { mountSignIn, mountSignUp, mountPartnerSignIn, mountVendorSignUp } from './controllers/auth.js';
 import { mountHome, mountServices, mountWallet, mountTrack, mountProfile, mountCredits } from './controllers/home.js';
 import { mountRide } from './controllers/ride.js';
 import { mountPabili } from './controllers/pabili.js';
@@ -22,13 +22,16 @@ import { mountHistory, mountBooking } from './controllers/activity.js';
 import { mountMarket, mountProduct, mountStore, mountCart, mountCheckout, mountStoreMap } from './controllers/market.js';
 import { mountDriverHome, mountDriverActive, mountDriverEarnings, mountDriverTrips, mountDriverAccount } from './controllers/driver.js';
 import { mountDriverNav } from './controllers/driver-nav.js';
-import { mountVendorHome, mountVendorOrders, mountVendorMenu, mountVendorProduct, mountVendorSales, mountVendorStore, mountVendorLocation } from './controllers/vendor.js';
+import { mountVendorHome, mountVendorOrders, mountVendorMenu, mountVendorProduct, mountVendorSales, mountVendorStore, mountVendorLocation, mountVendorNewStore, mountVendorStoreEdit } from './controllers/vendor.js';
 import { initDriverGps } from './core/driver-gps.js';
 import { initComms, primeComms } from './core/comms.js';
 import { mountChat } from './controllers/chat.js';
 import { initCalls, endAnyCall } from './controllers/call.js';
-import { mountAdminSignIn, mountAdminHome, mountAdminAccounts, mountAdminAccount, mountAdminNewAccount, mountAdminTopups, mountAdminRoles, mountAdminRole, mountAdminSettings } from './controllers/admin.js';
+import { mountAdminSignIn, mountAdminHome, mountAdminAccounts, mountAdminAccount, mountAdminNewAccount, mountAdminTopups, mountAdminRoles, mountAdminRole, mountAdminSettings, mountAdminPricing } from './controllers/admin.js';
 import { ADMIN_NAV } from './views/admin.js';
+import { mountAdminMap } from './controllers/admin-map.js';
+import { mountAdminProducts, mountAdminProduct } from './controllers/admin-products.js';
+import { mountAdminStores, mountAdminNewStore, mountAdminStore, mountAdminStoreEdit, mountAdminStoreLocation, mountAdminStoreProduct } from './controllers/admin-stores.js';
 import { pendingTotal } from './models/admin.js';
 
 /* ---------- customer app ---------- */
@@ -65,6 +68,7 @@ route('/driver/chat/:id', mountChat('driver'), { title: 'Driver · Chat', app: '
 
 /* ---------- vendor app ---------- */
 route('/vendor/signin', mountPartnerSignIn('vendor'), { title: 'Vendor sign in', app: 'vendor', chrome: 'auth' });
+route('/vendor/signup', mountVendorSignUp, { title: 'Vendor sign up', app: 'vendor', chrome: 'auth' });
 route('/vendor', mountVendorHome, { title: 'Vendor · Dashboard', app: 'vendor', nav: 'v-home' });
 route('/vendor/orders', mountVendorOrders, { title: 'Vendor · Orders', app: 'vendor', nav: 'v-orders' });
 route('/vendor/menu', mountVendorMenu, { title: 'Vendor · Menu', app: 'vendor', nav: 'v-menu' });
@@ -72,6 +76,8 @@ route('/vendor/menu/new', mountVendorProduct, { title: 'Vendor · Add product', 
 route('/vendor/menu/:id/edit', mountVendorProduct, { title: 'Vendor · Edit product', app: 'vendor', nav: 'v-menu' });
 route('/vendor/sales', mountVendorSales, { title: 'Vendor · Sales', app: 'vendor', nav: 'v-sales' });
 route('/vendor/store', mountVendorStore, { title: 'Vendor · Store', app: 'vendor', nav: 'v-store' });
+route('/vendor/store/edit', mountVendorStoreEdit, { title: 'Vendor · Edit store', app: 'vendor', nav: 'v-store' });
+route('/vendor/store/new', mountVendorNewStore, { title: 'Vendor · Create store', app: 'vendor', nav: 'v-store' });
 route('/vendor/store/location', mountVendorLocation, { title: 'Vendor · Store location', app: 'vendor', nav: 'v-store' });
 route('/vendor/chat/:id', mountChat('vendor'), { title: 'Vendor · Chat', app: 'vendor', nav: 'v-orders' });
 
@@ -85,6 +91,17 @@ route('/admin/topups', mountAdminTopups, { title: 'Admin · Top-ups', app: 'admi
 route('/admin/roles', mountAdminRoles, { title: 'Admin · Roles', app: 'admin', nav: 'a-roles' });
 route('/admin/roles/:key', mountAdminRole, { title: 'Admin · Role', app: 'admin', nav: 'a-roles' });
 route('/admin/settings', mountAdminSettings, { title: 'Admin · Settings', app: 'admin', nav: 'a-settings' });
+route('/admin/pricing', mountAdminPricing, { title: 'Admin · Pricing & fares', app: 'admin', nav: 'a-pricing' });
+route('/admin/products', mountAdminProducts, { title: 'Admin · Products', app: 'admin', nav: 'a-stores' });
+route('/admin/products/:id', mountAdminProduct, { title: 'Admin · Product', app: 'admin', nav: 'a-stores' });
+route('/admin/stores', mountAdminStores, { title: 'Admin · Stores', app: 'admin', nav: 'a-stores' });
+route('/admin/stores/new', mountAdminNewStore, { title: 'Admin · New store', app: 'admin', nav: 'a-stores' });
+route('/admin/stores/:id', mountAdminStore, { title: 'Admin · Store', app: 'admin', nav: 'a-stores' });
+route('/admin/stores/:id/edit', mountAdminStoreEdit, { title: 'Admin · Edit store', app: 'admin', nav: 'a-stores' });
+route('/admin/stores/:id/location', mountAdminStoreLocation, { title: 'Admin · Store location', app: 'admin', nav: 'a-stores' });
+route('/admin/stores/:id/products/new', mountAdminStoreProduct, { title: 'Admin · Add product', app: 'admin', nav: 'a-stores' });
+route('/admin/stores/:id/products/:pid', mountAdminStoreProduct, { title: 'Admin · Edit product', app: 'admin', nav: 'a-stores' });
+route('/admin/map', mountAdminMap, { title: 'Admin · Service area & places', app: 'admin', nav: 'a-map' });
 
 const topEl = $('#topbar');
 const navEl = $('#bottom-nav');
@@ -202,6 +219,7 @@ if (DEMO_MODE && demo && DEMO_CONTEXT && !demoSignedOut() && (!demoToken() || !s
 
 window.addEventListener('hashchange', onRoute);
 onRoute();
+window.hkBootDone?.(); // fade out the loading screen in index.html
 startSync();
 initDriverGps(); // reports the driver's GPS while online or on a job (no-op for other roles)
 // Chat badges + "new message" alerts, and voice calls (LiveKit) on every screen.

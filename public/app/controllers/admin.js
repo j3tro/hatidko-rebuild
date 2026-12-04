@@ -1,19 +1,24 @@
 // Admin console controllers: sign-in, dashboard, accounts, top-up review, roles, settings.
 import { $, $$, html, icon, escapeHtml } from '../core/html.js';
 import { go, href } from '../core/router.js';
-import { peso } from '../core/format.js';
+import { peso, plural } from '../core/format.js';
 import { state, subscribe } from '../core/store.js';
 import { catalog } from '../models/catalog.js';
 import { signIn, validateSignIn, role, ADMIN_ACCOUNT } from '../models/session.js';
 import {
-  can, overview, listAccounts, getAccount, createAccount, updateAccount, resetPassword, adjustWallet, adjustCredit,
+  can, overview, insights, listAccounts, getAccount, createAccount, updateAccount, resetPassword, adjustWallet, adjustCredit,
   listRoles, createRole, updateRole, deleteRole, listTopups, reviewTopup, getSettings, saveSettings, typeLabel,
+  getPricing, savePricing, previewFares, rateLabel,
 } from '../models/admin.js';
 import {
-  adminSignInView, adminHomeView, accountsView, accountDetailView, newAccountView, topupsView,
-  rolesView, roleFormView, permChecks, settingsView, roleOptions,
+  adminSignInView, adminHomeView, insightsView, accountsView, accountDetailView, newAccountView, topupsView,
+  rolesView, roleFormView, permChecks, settingsView, roleOptions, pricingView, fareCalcView,
 } from '../views/admin.js';
 import { toast, confirmDialog, formDialog, readForm, showErrors, setLoading, requireRole } from './ui.js';
+import { wireChartTips } from '../views/charts.js';
+import { listReviews } from '../models/admin.js';
+import { adminReviews } from '../views/admin-products.js';
+import { wireReviewActions } from './admin-products.js';
 
 const loading = (root) => { root.innerHTML = '<div class="admin-loading" role="status"><span class="load-dots"><i></i><i></i><i></i></span> Loading…</div>'; };
 const failed = (root, res) => {
@@ -62,17 +67,40 @@ export function mountAdminSignIn(root, { query }) {
 
 /* ---------------- dashboard ---------------- */
 
+let homePeriod = '30d'; // the chosen chart period survives leaving the dashboard
+
 export function mountAdminHome(root) {
   if (!requireRole('admin')) return;
   let alive = true;
+  let ins = null;
+  let insReq = 0;
+  const drawInsights = (busy = false) => { const el = $('[data-insights]', root); if (el) el.innerHTML = String(insightsView(ins, homePeriod, busy)); };
+  const loadInsights = async () => {
+    const req = ++insReq;
+    const r = await insights(homePeriod);
+    if (!alive || req !== insReq) return; // a newer period was chosen meanwhile
+    if (r.ok) ins = r;
+    else if (!ins) { const el = $('[data-insights]', root); if (el) failed(el, r); return; }
+    drawInsights();
+  };
   const load = async (first) => {
     if (first) loading(root);
-    const res = await overview();
+    const [res] = await Promise.all([overview(), loadInsights()]);
     if (!alive) return;
     if (!res.ok) { failed(root, res); return; }
     root.innerHTML = adminHomeView(res, state.session);
+    drawInsights();
   };
   load(true);
+  wireChartTips(root);
+  root.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-action=period]');
+    if (!t || t.dataset.period === homePeriod) return;
+    homePeriod = t.dataset.period;
+    drawInsights(true);
+    $(`[data-period="${homePeriod}"]`, root)?.focus();
+    loadInsights();
+  });
   // Refresh when the pending top-up count changes (sync) or every 20 s.
   let lastPending = JSON.stringify(state.admin?.pending);
   const unsub = subscribe(() => { const p = JSON.stringify(state.admin?.pending); if (p !== lastPending) { lastPending = p; load(false); } });
@@ -197,6 +225,12 @@ export function mountAdminAccount(root, { params }) {
     if (!res.ok || !r) { failed(root, res); return; }
     const a = res.account;
     root.innerHTML = accountDetailView({ a, roles: r.roles, stores: catalog.stores, catalog: r.catalog });
+    if (a.driver) {
+      listReviews('driver', a.driver.id).then((rv) => {
+        const slot = root.querySelector('[data-driver-reviews]');
+        if (slot) slot.innerHTML = rv.ok ? String(adminReviews({ reviews: rv.reviews, breakdown: rv.breakdown, canEdit: can('accounts.manage') })) : '<p class="muted">Reviews could not load.</p>';
+      });
+    }
     const form = $('[data-testid=account-form]', root);
     const collect = wireAccountForm(root, form, r, a.type);
     form.addEventListener('submit', async (e) => {
@@ -221,6 +255,7 @@ export function mountAdminAccount(root, { params }) {
   };
   loading(root);
   render();
+  wireReviewActions(root, render);
 
   root.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-action]');
@@ -429,6 +464,137 @@ export function mountAdminSettings(root) {
     if (!alive) return;
     if (!res.ok) { failed(root, res); return; }
     render(res.settings);
+  })();
+  return () => { alive = false; };
+}
+
+/* ---------------- pricing & fares ---------------- */
+
+const flat = (o, pre = '', out = {}) => {
+  Object.entries(o).forEach(([k, v]) => { const p = pre ? `${pre}.${k}` : k; if (v && typeof v === 'object') flat(v, p, out); else out[p] = v; });
+  return out;
+};
+const setPath = (o, path, v) => { const ks = path.split('.'); const last = ks.pop(); ks.reduce((x, k) => (x[k] ??= {}), o)[last] = v; };
+const ratesOnly = (r) => { const { rev, ...rest } = r; return rest; };
+
+export function mountAdminPricing(root) {
+  if (!requireRole('admin')) return;
+  let alive = true;
+  let p = null;
+  let km = 5;
+
+  const read = (form) => {
+    const out = JSON.parse(JSON.stringify(ratesOnly(p.rates)));
+    $$('[data-rate]', form).forEach((i) => setPath(out, i.name, i.value === '' ? '' : Number(i.value)));
+    $$('[data-rate-bool]', form).forEach((i) => setPath(out, i.name, i.checked));
+    $$('[data-rate-text]', form).forEach((i) => setPath(out, i.name, i.value.trim()));
+    return out;
+  };
+  const changes = (next) => {
+    const a = flat(ratesOnly(p.rates));
+    return Object.entries(flat(next)).filter(([k, v]) => a[k] !== v).map(([k, v]) => ({ path: k, from: a[k], to: v }));
+  };
+  const PLAIN = { includedKm: ' km', freeKg: ' kg', maxKg: ' kg', maxItems: '', multiplier: '', label: '' };
+  const fmt = (path, v) => {
+    const k = path.split('.').pop();
+    if (typeof v === 'boolean') return v ? 'on' : 'off';
+    if (k in PLAIN) return v === '' ? '(none)' : `${k === 'multiplier' ? '×' : ''}${v}${PLAIN[k]}`;
+    return peso(v);
+  };
+  let refresh = () => {};
+
+  const calc = (form) => {
+    const r = read(form);
+    const ok = Object.entries(flat(r)).every(([k, v]) => k === 'surge.label' || (v !== '' && (typeof v !== 'number' || Number.isFinite(v))));
+    const box = $('[data-calc]', root);
+    if (!ok) { box.innerHTML = '<p class="muted small">Fill in every fare to see the calculator.</p>'; return; }
+    const f = previewFares(r, km, p.vehicles);
+    box.innerHTML = String(fareCalcView([
+      { title: `Ride · ${km} km`, items: f.ride.map((x) => ({ label: x.name, value: peso(x.total), testid: `calc-ride-${x.code}` })) },
+      { title: 'Padala delivery fare (before parcel fees)', items: f.padala.map((x) => ({ label: x.name, value: peso(x.total) })) },
+      { title: 'Pabili', items: [{ label: 'Delivery fee', value: peso(f.pabili.delivery) }, { label: 'Service fee', value: peso(f.pabili.fee) }, { label: 'Fees total (before items)', value: peso(f.pabili.delivery + f.pabili.fee), testid: 'calc-pabili' }] },
+      { title: `Marketplace · store ${km} km away`, items: [{ label: 'Delivery fee', value: peso(f.market.delivery), testid: 'calc-market' }, { label: 'Service fee (once per checkout)', value: peso(f.market.fee) }] },
+    ]));
+  };
+
+  const render = (errors = {}) => {
+    root.innerHTML = pricingView({ p, errors, km });
+    const form = $('[data-testid=pricing-form]', root);
+    const dirtyNote = $('[data-dirty]', root);
+    const revert = $('[data-action=revert]', root);
+    refresh = () => {
+      calc(form);
+      const n = changes(read(form)).length;
+      if (dirtyNote) { dirtyNote.hidden = !n; dirtyNote.textContent = `${plural(n, 'unsaved change')}`; }
+      if (revert) revert.hidden = !n;
+    };
+    form.addEventListener('input', refresh);
+    form.addEventListener('change', refresh);
+    $('#calc-km', root).addEventListener('input', (e) => { km = Math.min(50, Math.max(0.5, Number(e.target.value) || 0.5)); calc(form); });
+    form.addEventListener('submit', (e) => { e.preventDefault(); submit(form); });
+    calc(form);
+  };
+
+  // One click handler for the page (render() replaces the markup, not the root).
+  root.addEventListener('click', async (e) => {
+      const form = $('[data-testid=pricing-form]', root);
+      if (!form) return;
+      const chip = e.target.closest('[data-surge]');
+      if (chip && !form.querySelector('fieldset[disabled]')) {
+        const inp = $('[name="surge.multiplier"]', form);
+        inp.value = chip.dataset.surge;
+        $$('[data-surge]', form).forEach((c) => c.classList.toggle('active', c === chip));
+        refresh();
+        return;
+      }
+      if (e.target.closest('[data-action=revert]')) { render(); return; }
+      if (e.target.closest('[data-action=defaults]')) {
+        const d = flat(p.defaults);
+        Object.entries(d).forEach(([k, v]) => {
+          const el = form.elements[k];
+          if (!el) return;
+          if (el.type === 'checkbox') el.checked = Boolean(v); else el.value = v;
+        });
+        refresh();
+        toast('Sample fares filled in. Review them, then Save fares.', 'info');
+        return;
+      }
+  });
+
+  const submit = async (form) => {
+      const next = read(form);
+      const diff = changes(next);
+      if (!diff.length) { toast('No changes to save.', 'info'); return; }
+      const shown = diff.slice(0, 6).map((c) => `${rateLabel(c.path, p.vehicles)}: ${fmt(c.path, c.from)} → ${fmt(c.path, c.to)}`).join('; ');
+      const ok = await confirmDialog({
+        title: `Save ${plural(diff.length, 'fare change')}?`,
+        body: `${shown}${diff.length > 6 ? `; and ${diff.length - 6} more` : ''}. New bookings use the new fares right away; existing bookings keep their price.`,
+        confirm: 'Save fares',
+      });
+      if (!ok) return;
+      const btn = $('[data-testid=save-pricing]', form);
+      setLoading(btn, true, 'Saving…');
+      const res = await savePricing(next);
+      setLoading(btn, false);
+      if (!res.ok) {
+        showErrors(form, res.fields || {});
+        const ve = $('[data-testid=vehicles-error]', form);
+        if (ve) { ve.hidden = !res.fields?.vehicles; ve.textContent = res.fields?.vehicles || ''; }
+        toast(res.error, 'error');
+        return;
+      }
+      p = res;
+      toast('Fares saved. Customers see them within a few seconds.', 'success');
+      render();
+  };
+
+  (async () => {
+    loading(root);
+    const res = await getPricing();
+    if (!alive) return;
+    if (!res.ok) { failed(root, res); return; }
+    p = res;
+    render();
   })();
   return () => { alive = false; };
 }

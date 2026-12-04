@@ -1,6 +1,6 @@
 import { state, subscribe } from '../core/store.js';
 import { historyView, bookingDetailView } from '../views/activity.js';
-import { getBooking, cancelBooking, retryBooking, rateBooking, myBookings } from '../models/bookings.js';
+import { getBooking, cancelBooking, retryBooking, submitReviews, myBookings } from '../models/bookings.js';
 import { canSimAdvance, simAdvance, waitingOn } from '../models/simulator.js';
 import { confirmDialog, toast, requireAuth } from './ui.js';
 import { placeCall, openChat } from './call.js';
@@ -51,7 +51,28 @@ export function mountBooking(root, { params }) {
       const ok = await confirmDialog({ title: 'Cancel this booking?', body: 'The rider search stops and nothing is charged in this demo.', confirm: 'Yes, cancel', cancel: 'Keep booking', danger: true });
       if (ok) { const r = await cancelBooking(id); if (r.ok) toast('Booking cancelled.', 'info'); else toast(r.error || 'It is too late to cancel this booking.', 'error'); }
     }
-    if (a === 'rate') { const r = await rateBooking(id, Number(t.dataset.stars)); toast(r.ok ? 'Thanks for rating your rider!' : r.error, r.ok ? 'success' : 'error'); }
+    if (a === 'star') {
+      const g = t.closest('[data-group]');
+      const n = Number(t.dataset.stars);
+      g.dataset.value = n;
+      g.querySelectorAll('.star').forEach((s, i) => { s.classList.toggle('on', i < n); s.setAttribute('aria-checked', String(i + 1 === n)); });
+    }
+    if (a === 'save-review') {
+      const card = t.closest('[data-testid=review-card]');
+      const body = { products: [] };
+      card.querySelectorAll('[data-group]').forEach((g) => {
+        const stars = Number(g.dataset.value || 0);
+        if (!stars) return;
+        const comment = card.querySelector(`[data-comment="${g.dataset.group}"]`)?.value.trim() || '';
+        if (g.dataset.group === 'driver') body.driver = { stars, comment };
+        else body.products.push({ id: g.dataset.group.slice(2), stars, comment });
+      });
+      if (!body.driver && !body.products.length) { toast('Tap the stars to rate first.', 'info'); return; }
+      t.disabled = true;
+      const r = await submitReviews(id, body);
+      t.disabled = false;
+      toast(r.ok ? 'Thanks for your review!' : r.error, r.ok ? 'success' : 'error');
+    }
     if (a === 'chat') openChat(id);
     if (a === 'call' && b) {
       if ((t.dataset.to || 'driver') === 'driver' && b.driver?.bot) toast(`${b.driver.name} is a simulated rider, so voice calls are not available. Send a message instead.`, 'info');

@@ -2,6 +2,8 @@
 import { $, $$, escapeHtml } from '../core/html.js';
 import { go } from '../core/router.js';
 import { createBooking } from '../models/bookings.js';
+import { syncNow } from '../core/sync.js';
+import { state, subscribe } from '../core/store.js';
 import { setLoading, toast, wait, requireAuth } from './ui.js';
 
 export function wireRouteInputs(root, onChange) {
@@ -56,6 +58,14 @@ export async function confirmBooking({ root, service, data, reviewHash, onDone }
     return;
   }
   const res = await createBooking(service, data, { simulate: outcome === 'no_rider' ? 'no_rider' : undefined });
+  if (!res.ok && res.reason === 'price_changed') {
+    // An admin changed the fares after this review was drawn: load them (watchFares redraws the price) and ask again.
+    await syncNow();
+    setLoading(btn, false);
+    alert.innerHTML = `<div class="alert alert-error" role="alert" data-testid="price-changed"><strong>Fares were updated.</strong> ${escapeHtml(res.error)}</div>`;
+    btn.textContent = 'Confirm new total';
+    return;
+  }
   if (!res.ok) {
     setLoading(btn, false);
     const fields = Object.values(res.fields || {});
@@ -67,4 +77,21 @@ export async function confirmBooking({ root, service, data, reviewHash, onDone }
   onDone?.();
   toast(booking.status === 'no_rider_found' ? 'No rider accepted in time. You can retry.' : 'Request sent. Searching for a rider.', booking.status === 'no_rider_found' ? 'error' : 'success');
   go(`/booking/${booking.id}`);
+}
+
+
+/**
+ * Review screens: redraw the price card (`[data-fare-summary]`) when admins change
+ * the fares while the customer is looking at it. `card()` returns its markup.
+ */
+export function watchFares(root, card) {
+  let seen = state.pricingRev;
+  return subscribe(() => {
+    if (state.pricingRev === seen) return;
+    seen = state.pricingRev;
+    const el = $('[data-fare-summary]', root);
+    if (!el) return;
+    el.outerHTML = String(card());
+    $('[data-fare-summary]', root)?.classList.add('fare-updated');
+  });
 }

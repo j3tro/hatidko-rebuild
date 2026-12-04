@@ -35,7 +35,11 @@ class GeocodingService
         return config(Hatidko::class)->demoMode ? rtrim($this->cfg->geocodingDemoUrl, '/') : '';
     }
 
-    public function search(string $q, ?array $near = null, ?int $userId = null, int $limit = 8): array
+    /**
+     * `$localOnly` skips the online geocoder: the apps ask for local results
+     * first (instant), then for the full list only when they need more.
+     */
+    public function search(string $q, ?array $near = null, ?int $userId = null, int $limit = 8, bool $localOnly = false): array
     {
         $q = trim(preg_replace('/\s+/', ' ', $q));
         if (mb_strlen($q) < 2) {
@@ -63,6 +67,10 @@ class GeocodingService
             $out[] = ['id' => 'place-' . $p['id'], 'kind' => $p['kind'], 'name' => $p['name'], 'address' => $p['address'], 'lat' => (float) $p['lat'], 'lng' => (float) $p['lng']];
         }
 
+        // Only places inside the service areas (customers cannot book elsewhere).
+        $out = array_values(array_filter($out, fn ($p) => ServiceArea::contains([$p['lat'], $p['lng']], $this->db)));
+        $near ??= ServiceArea::focus(null, $this->db);
+
         // Rank: saved places first, then names that start with the query, then nearest.
         $ql = mb_strtolower($q);
         usort($out, static function ($a, $b) use ($ql, $near) {
@@ -80,7 +88,7 @@ class GeocodingService
         });
         $out = array_slice($out, 0, $limit);
 
-        if (count($out) < 4 && mb_strlen($q) >= 3) {
+        if (! $localOnly && count($out) < 4 && mb_strlen($q) >= 3) {
             $seen = array_flip(array_map(static fn ($p) => mb_strtolower($p['name']), $out));
             foreach ($this->photonSearch($q, $near) as $p) {
                 if (! isset($seen[mb_strtolower($p['name'])]) && count($out) < $limit) {
@@ -132,17 +140,19 @@ class GeocodingService
         if ($base === '') {
             return [];
         }
-        $params = ['q' => $q, 'limit' => 6, 'bbox' => $this->cfg->searchBbox];
-        if ($near) {
-            $params += ['lat' => $near[0], 'lon' => $near[1]];
+        // Ask only inside the service areas, biased to the nearest one: fewer, closer, faster answers.
+        $focus  = ServiceArea::focus($near, $this->db) ?? $near;
+        $params = ['q' => $q, 'limit' => 8, 'bbox' => ServiceArea::bbox($this->db) ?? $this->cfg->searchBbox];
+        if ($focus) {
+            $params += ['lat' => $focus[0], 'lon' => $focus[1]];
         }
-        $j = $this->cachedGet($base . '/api/?' . http_build_query($params));
+        $j = $this->cachedGet($base . '/api/?' . http_build_query($params), 3);
 
         $out = [];
         foreach ($j['features'] ?? [] as $f) {
             $p = $f['properties'] ?? [];
             $c = $f['geometry']['coordinates'] ?? null;
-            if (! $c || ($p['countrycode'] ?? 'PH') !== 'PH') {
+            if (! $c || ($p['countrycode'] ?? 'PH') !== 'PH' || ! ServiceArea::contains([(float) $c[1], (float) $c[0]], $this->db)) {
                 continue;
             }
             $a     = self::photonAddress($p);
@@ -187,7 +197,7 @@ class GeocodingService
             'province' => $province, 'postalCode' => (string) ($p['postcode'] ?? '')];
     }
 
-    private function cachedGet(string $url): array
+    private function cachedGet(string $url, int $timeout = 5): array
     {
         $key = sha1($url);
         $hit = $this->db->table('geocode_cache')->where('key', $key)->get()->getRowArray();
@@ -196,7 +206,7 @@ class GeocodingService
         }
 
         try {
-            $http = service('curlrequest', ['timeout' => 5, 'http_errors' => false]);
+            $http = service('curlrequest', ['timeout' => $timeout, 'connect_timeout' => 2, 'http_errors' => false]);
             $resp = $http->get($url, ['headers' => ['User-Agent' => 'HatidKo-Map/1.0', 'Accept' => 'application/json']]);
             if ($resp->getStatusCode() !== 200) {
                 return [];

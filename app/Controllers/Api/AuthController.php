@@ -57,6 +57,8 @@ class AuthController extends ApiController
     public function signup(): ResponseInterface
     {
         $in      = $this->input();
+        // Customers and vendors sign themselves up; drivers and admins are created by HatidKo.
+        $role    = ($in['role'] ?? 'customer') === 'vendor' ? 'vendor' : 'customer';
         $first   = trim((string) ($in['firstName'] ?? ''));
         $last    = trim((string) ($in['lastName'] ?? ''));
         $contact = trim((string) ($in['contact'] ?? ''));
@@ -94,11 +96,19 @@ class AuthController extends ApiController
 
         $norm = Auth::normalizeContact($contact);
         $this->db->table('users')->insert([
-            'role' => 'customer', 'first_name' => mb_substr($first, 0, 60), 'last_name' => mb_substr($last, 0, 60),
+            'role' => $role, 'first_name' => mb_substr($first, 0, 60), 'last_name' => mb_substr($last, 0, 60),
             'email' => $isEmail ? $norm : null, 'mobile' => $isEmail ? null : $norm,
             'password_hash' => password_hash($pw, PASSWORD_DEFAULT), 'is_demo' => 0, 'status' => 'active',
             'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s'),
         ]);
+
+        if ($role === 'vendor') {
+            // New vendors are signed in straight away so they can create their store.
+            $actor = $this->auth->loadActor((int) $this->db->insertID(), null, 'session');
+            $this->auth->startSession($actor);
+
+            return $this->response->setStatusCode(201)->setJSON(['ok' => true, 'session' => $actor->toClient()]);
+        }
 
         // Legacy parity: after registration the customer is sent to Sign In.
         return $this->response->setStatusCode(201)->setJSON(['ok' => true]);

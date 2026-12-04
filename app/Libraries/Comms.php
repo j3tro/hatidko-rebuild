@@ -22,6 +22,8 @@ class Comms
     public const PARTY_LABEL = ['customer' => 'Customer', 'driver' => 'Rider', 'vendor' => 'Store'];
     public const LIVE        = ['ringing', 'active'];
     private const MAX_BODY   = 500;
+    /** Largest photo accepted (decoded bytes); the apps downscale to ~1280 px first. */
+    public const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
     private LiveKit $lk;
 
@@ -123,6 +125,8 @@ class Comms
             'messages' => array_map(static fn ($m) => [
                 'id' => (int) $m['id'], 'from' => $m['sender'], 'name' => $m['sender_name'], 'kind' => $m['kind'],
                 'body' => $m['body'], 'at' => (int) $m['created_ms'],
+                // Photo messages: the app loads the image from comms/:booking/photos/:id (parties only).
+                'photo' => $m['kind'] === 'photo' && ! empty($m['photo']),
             ], $rows),
             'parties'  => array_values($parties),
             // Highest message id each other party has read (for "Seen").
@@ -132,7 +136,7 @@ class Comms
         ];
     }
 
-    public function send(Actor $a, string $bookingId, mixed $body): array
+    public function send(Actor $a, string $bookingId, mixed $body, mixed $photo = null): array
     {
         [$row, $party, $err] = $this->load($a, $bookingId);
         if ($err) {
@@ -140,7 +144,13 @@ class Comms
         }
         $text = trim(preg_replace('/[^\P{C}\n]+/u', '', (string) $body) ?? '');
         $text = preg_replace("/\n{3,}/", "\n\n", $text);
-        if ($text === '') {
+        $img  = null;
+        if (is_string($photo) && $photo !== '') {
+            $img = self::decodePhoto($photo);
+            if (! $img) {
+                return ['ok' => false, 'code' => 422, 'error' => 'That photo could not be sent. Use a JPG, PNG or WebP under 5 MB.'];
+            }
+        } elseif ($text === '') {
             return ['ok' => false, 'code' => 422, 'error' => 'Type a message first.'];
         }
         if (mb_strlen($text) > self::MAX_BODY) {
@@ -150,18 +160,87 @@ class Comms
         if ($why = $this->closedReason($row, $parties, $party)) {
             return ['ok' => false, 'code' => 409, 'error' => $why];
         }
-        $now = now_ms();
-        $id  = $this->insert($bookingId, $party, $parties[$party]['name'], 'text', $text, $now);
+        $now  = now_ms();
+        $kind = $img ? 'photo' : 'text';
+        $id   = $this->insert($bookingId, $party, $parties[$party]['name'], $kind, $text, $now);
+        if ($img && ! $this->storePhoto($bookingId, $id, $img)) {
+            $this->db->table('booking_messages')->where('id', $id)->delete();
+
+            return ['ok' => false, 'code' => 500, 'error' => 'The photo could not be saved. Please try again.'];
+        }
         $this->markRead($bookingId, $party, $id);
 
         // Demo: a simulated rider (or store) answers after a short pause, labelled as simulated.
         $bot = ($parties['driver']['bot'] ?? false) && $party !== 'driver' ? 'driver'
             : (($parties['vendor']['bot'] ?? false) && $party === 'customer' ? 'vendor' : null);
         if ($bot && config(\Config\Hatidko::class)->demoMode) {
-            $this->insert($bookingId, $bot, $parties[$bot]['name'], 'bot', self::botReply($bot, $text, $row['status']), $now + 2500);
+            $reply = $img ? ($bot === 'vendor' ? 'Natanggap po namin ang photo. Salamat!' : 'Salamat po, nakita ko na ang photo.') : self::botReply($bot, $text, $row['status']);
+            $this->insert($bookingId, $bot, $parties[$bot]['name'], 'bot', $reply, $now + 2500);
         }
 
-        return ['ok' => true, 'message' => ['id' => $id, 'from' => $party, 'name' => $parties[$party]['name'], 'kind' => 'text', 'body' => $text, 'at' => $now]];
+        return ['ok' => true, 'message' => ['id' => $id, 'from' => $party, 'name' => $parties[$party]['name'], 'kind' => $kind, 'body' => $text, 'at' => $now, 'photo' => (bool) $img]];
+    }
+
+    /* ---------------- photos ---------------- */
+
+    /**
+     * Check a data URL really is a JPG/PNG/WebP image of a sane size.
+     * Returns ['bin' => bytes, 'ext' => jpg|png|webp] or null.
+     */
+    public static function decodePhoto(string $dataUrl): ?array
+    {
+        if (strlen($dataUrl) > (int) (self::MAX_PHOTO_BYTES * 1.4) || ! preg_match('#^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=\s]+)$#', $dataUrl, $m)) {
+            return null;
+        }
+        $bin = base64_decode(preg_replace('/\s+/', '', $m[2]), true);
+        if ($bin === false || strlen($bin) < 64 || strlen($bin) > self::MAX_PHOTO_BYTES) {
+            return null;
+        }
+        // Trust the bytes, not the declared type.
+        $info = @getimagesizefromstring($bin);
+        $ext  = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'][$info['mime'] ?? ''] ?? null;
+        if (! $ext || $info[0] < 1 || $info[1] < 1 || $info[0] > 8000 || $info[1] > 8000) {
+            return null;
+        }
+
+        return ['bin' => $bin, 'ext' => $ext];
+    }
+
+    private static function photoDir(string $bookingId): string
+    {
+        return WRITEPATH . 'uploads/chat/' . preg_replace('/[^A-Za-z0-9_-]/', '', $bookingId);
+    }
+
+    private function storePhoto(string $bookingId, int $messageId, array $img): bool
+    {
+        $dir = self::photoDir($bookingId);
+        if (! is_dir($dir) && ! mkdir($dir, 0775, true) && ! is_dir($dir)) {
+            return false;
+        }
+        $name = $messageId . '.' . $img['ext'];
+        if (file_put_contents($dir . '/' . $name, $img['bin']) === false) {
+            return false;
+        }
+        $this->db->table('booking_messages')->where('id', $messageId)->update(['photo' => $name]);
+
+        return true;
+    }
+
+    /** A photo message's file for one of the booking's parties: [path, mime] or an error result. */
+    public function photo(Actor $a, string $bookingId, int $messageId): array
+    {
+        [, , $err] = $this->load($a, $bookingId);
+        if ($err) {
+            return $err;
+        }
+        $m    = $this->db->table('booking_messages')->where(['id' => $messageId, 'booking_id' => $bookingId, 'kind' => 'photo'])->get()->getRowArray();
+        $path = $m && $m['photo'] ? self::photoDir($bookingId) . '/' . basename((string) $m['photo']) : null;
+        if (! $path || ! is_file($path)) {
+            return ['ok' => false, 'code' => 404, 'error' => 'Photo not found.'];
+        }
+        $ext = pathinfo($path, PATHINFO_EXTENSION);
+
+        return ['ok' => true, 'path' => $path, 'mime' => ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'][$ext] ?? 'application/octet-stream'];
     }
 
     private static function botReply(string $who, string $text, string $status): string

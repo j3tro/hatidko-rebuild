@@ -41,8 +41,8 @@ export function canCancel(b) {
 /* ---------- money (display; the server stores the real earning) ---------- */
 /** The rider's fare before HatidKo's service charge (mirrors Pricing::jobFare on the server). */
 export function jobFare(b) {
-  if (b.service === 'order') return b.delivery || 0;
-  if (b.service === 'pabili') return (b.charges?.delivery || 0) + (b.charges?.service || 0);
+  if (b.service === 'order') return (b.delivery || 0) + (b.surge || 0);
+  if (b.service === 'pabili') return (b.charges?.delivery || 0) + (b.charges?.surge || 0) + (b.charges?.service || 0);
   return b.total || 0;
 }
 /** HatidKo's service charge: the admin-set % of the fare, deducted from the driver's credit. */
@@ -113,6 +113,8 @@ export function createBooking(service, data, { simulate } = {}) {
 export const cancelBooking = (id, reason = '') => act(`bookings/${encodeURIComponent(id)}/cancel`, { reason });
 export const retryBooking = (id) => act(`bookings/${encodeURIComponent(id)}/retry`);
 export const rateBooking = (id, stars) => act(`bookings/${encodeURIComponent(id)}/rate`, { stars });
+/** Review a completed booking: { driver: {stars, comment}, products: [{id, stars, comment}] }. */
+export const submitReviews = (id, body) => act(`bookings/${encodeURIComponent(id)}/reviews`, body);
 
 /** Driver */
 export const acceptJob = (id) => act(`driver/jobs/${encodeURIComponent(id)}/accept`);

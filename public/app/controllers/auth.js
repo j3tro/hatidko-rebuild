@@ -79,6 +79,30 @@ export function mountSignUp(root, { query }) {
   });
 }
 
+/* ---------- vendor sign-up (drivers and admins are created by HatidKo) ---------- */
+export function mountVendorSignUp(root) {
+  if (role() === 'vendor') { go('/vendor', null, { replace: true }); return; }
+  root.innerHTML = signUpView({ next: '#/vendor', app: 'vendor' });
+  const form = $('#signup-form', root);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = readForm(form);
+    if (!showErrors(form, validateSignUp(data))) return;
+    const btn = form.querySelector('[type=submit]');
+    setLoading(btn, true, 'Creating account…');
+    const res = await signUp(data, { role: 'vendor' });
+    setLoading(btn, false);
+    if (!res.ok) {
+      showErrors(form, res.fields || {});
+      if (!Object.keys(res.fields || {}).length) $('.form-alert', form).innerHTML = `<div class="alert alert-error" role="alert">${escapeHtml(res.error)}</div>`;
+      return;
+    }
+    if (!res.signedIn) { go('/vendor/signin'); return; }
+    toast('Your vendor account is ready. Now create your store.', 'success');
+    go('/vendor/store/new');
+  });
+}
+
 /* ---------- driver & vendor sign-in ---------- */
 export function mountPartnerSignIn(app) {
   return (root, { query }) => {

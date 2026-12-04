@@ -67,9 +67,12 @@ export function validateSignUp(f) {
 }
 
 /** Returns { ok, error, fields } (the server re-checks every rule, incl. duplicates). */
-export async function signUp(f) {
-  const res = await api.post('auth/signup', { firstName: f.firstName, lastName: f.lastName, contact: f.contact, password: f.password, confirm: f.confirm, terms: Boolean(f.terms) });
-  return res.ok ? { ok: true } : { ok: false, error: res.error, fields: res.fields || {} };
+export async function signUp(f, { role = 'customer' } = {}) {
+  const res = await api.post('auth/signup', { role, firstName: f.firstName, lastName: f.lastName, contact: f.contact, password: f.password, confirm: f.confirm, terms: Boolean(f.terms) });
+  if (!res.ok) return { ok: false, error: res.error, fields: res.fields || {} };
+  // New vendors are signed in right away so they can create their store.
+  if (res.session) await syncNow();
+  return { ok: true, signedIn: Boolean(res.session) };
 }
 
 export async function signOut() {
