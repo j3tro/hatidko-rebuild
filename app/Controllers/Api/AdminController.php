@@ -3,6 +3,8 @@
 namespace App\Controllers\Api;
 
 use App\Libraries\AdminService;
+use App\Libraries\AdminSimulator;
+use App\Libraries\Simulator;
 use App\Libraries\Catalog;
 use App\Libraries\DriverCredit;
 use App\Libraries\FareRates;
@@ -38,6 +40,68 @@ class AdminController extends ApiController
     public function overview(): ResponseInterface
     {
         return $this->need('accounts.view') ?? $this->ok($this->svc()->overview());
+    }
+
+    /* ---------------- simulator ---------------- */
+
+    /** GET admin/sim: accounts for the pane pickers + the live board. */
+    public function simBoard(): ResponseInterface
+    {
+        if ($r = $this->need('simulator.use')) {
+            return $r;
+        }
+        $sim = new AdminSimulator($this->db);
+
+        return $this->ok($sim->board() + ($this->request->getGet('accounts') ? ['accounts' => $sim->accounts()] : []));
+    }
+
+    /** PUT admin/sim/settings {autoDriver?, autoVendor?, noRiderSec?} */
+    public function simSettings(): ResponseInterface
+    {
+        if ($r = $this->need('simulator.use')) {
+            return $r;
+        }
+        $res = (new Simulator($this->db))->update($this->input());
+        if ($res['ok']) {
+            $s = $res['sim'];
+            $this->svc()->log($this->actor, 'sim.settings', 'simulator', '1', sprintf('Simulator bots: drivers %s, vendors %s, no-rider timeout %s',
+                $s['autoDriver'] ? 'on' : 'off', $s['autoVendor'] ? 'on' : 'off', $s['noRiderSec'] ? $s['noRiderSec'] . ' s' : 'off'));
+        }
+
+        return $this->result($res);
+    }
+
+    /** POST admin/sim/pane {userId, storeId?}: sign a simulator pane in as that account. */
+    public function simPane(): ResponseInterface
+    {
+        if ($r = $this->need('simulator.use')) {
+            return $r;
+        }
+        $in     = $this->input();
+        $issued = $this->auth->issuePaneToken($this->actor, (int) ($in['userId'] ?? 0), ($in['storeId'] ?? '') ?: null);
+        if (! $issued) {
+            return $this->error('That account cannot be opened: it must be an active customer, vendor or driver (and the store must be theirs).', 422);
+        }
+        [$token, $actor] = $issued;
+        $this->svc()->log($this->actor, 'sim.open', 'user', (string) $actor->userId, sprintf('Opened %s %s %s in the simulator%s',
+            $actor->role, $actor->firstName, $actor->lastName, $actor->storeId ? ' (store ' . $actor->storeId . ')' : ''));
+
+        return $this->ok(['token' => $token, 'session' => $actor->toClient()]);
+    }
+
+    /** POST admin/sim/clear: delete test accounts' bookings and reset their wallets/credit. */
+    public function simClear(): ResponseInterface
+    {
+        if ($r = $this->need('simulator.use')) {
+            return $r;
+        }
+        $res = (new AdminSimulator($this->db))->clearTestData();
+        if ($res['ok']) {
+            $c = $res['cleared'];
+            $this->svc()->log($this->actor, 'sim.clear', 'simulator', '1', sprintf('Cleared test data: %d booking(s) of %d test account(s)', $c['bookings'], $c['accounts']));
+        }
+
+        return $this->result($res);
     }
 
     /** GET admin/insights?period=7d|30d|all: dashboard leaderboards. */

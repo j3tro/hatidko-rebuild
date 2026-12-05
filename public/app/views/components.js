@@ -46,11 +46,12 @@ export const VENDOR_NAV = [
 ];
 
 /** Top bar for the driver and vendor apps: brand, role badge, live status, sign out. */
-export function partnerTopBar({ app, signedIn, firstName, status, badge = 0 }) {
+export function partnerTopBar({ app, signedIn, firstName, status, badge = 0, sideOpen = false }) {
   const role = app === 'driver' ? 'Driver' : app === 'admin' ? 'Admin' : 'Vendor';
   const badgeHref = app === 'driver' ? 'driver' : app === 'admin' ? 'admin/topups' : 'vendor/orders';
   const badgeWhat = app === 'driver' ? 'requests' : app === 'admin' ? 'top-ups to review' : 'orders';
   return html`
+    ${app === 'admin' && signedIn ? html`<button type="button" class="icon-btn side-toggle" data-action="toggle-side" aria-controls="bottom-nav" aria-expanded="${String(sideOpen)}" aria-label="Open menu" data-testid="side-toggle">${icon('menu')}</button>` : ''}
     <a class="brand" href="#/${app}" aria-label="${`HatidKo ${role} home`}">
       <img src="assets/brand/hatidko-brand.webp" alt="" width="40" height="40">
       <span class="brand-word"><span class="g">Hatid</span><span class="o">Ko</span></span>
@@ -62,6 +63,16 @@ export function partnerTopBar({ app, signedIn, firstName, status, badge = 0 }) {
         <button type="button" class="btn btn-ghost btn-sm" data-action="sign-out" data-testid="sign-out" aria-label="${`Sign out ${firstName}`}">Sign Out</button>`
       : html`<a class="btn btn-ghost btn-sm" href="#/">Customer app</a>`}
     </div>`;
+}
+
+/** Admin console sidebar: a fixed column on wide screens, a slide-in menu on phones. */
+export function sideNav(active, items, counts = {}) {
+  return html`<div class="side-head"><span>Admin console</span>
+      <button type="button" class="icon-btn side-close" data-action="close-side" aria-label="Close menu">${icon('x')}</button></div>
+    <ul>${items.map((n) => html`
+    <li><a href="#${n.path}" class="${n.key === active ? 'active' : ''}" ${n.key === active ? raw('aria-current="page"') : ''} data-testid="nav-${n.key}">
+      <span class="nav-ico">${icon(n.icon)}</span><span class="nav-label">${n.label}</span>${counts[n.key] ? html`<span class="side-count" aria-label="${`${counts[n.key]} pending`}">${counts[n.key]}</span>` : ''}
+    </a></li>`)}</ul>`;
 }
 
 export function bottomNav(active, items = NAV) {

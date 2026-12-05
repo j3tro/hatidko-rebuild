@@ -6,7 +6,7 @@ import { route, match, parseHash, go, currentHash } from './core/router.js';
 import { state, subscribe } from './core/store.js';
 import { syncNow, startSync } from './core/sync.js';
 import { DEMO_CONTEXT, demoToken, demoSignedOut } from './core/api.js';
-import { topBar, bottomNav, partnerTopBar, DRIVER_NAV, VENDOR_NAV } from './views/components.js';
+import { topBar, bottomNav, sideNav, partnerTopBar, DRIVER_NAV, VENDOR_NAV } from './views/components.js';
 import { cartCount } from './models/cart.js';
 import { signOut, demoSignIn, role, DEMO_MODE } from './models/session.js';
 import { getBooking } from './models/bookings.js';
@@ -32,7 +32,8 @@ import { ADMIN_NAV } from './views/admin.js';
 import { mountAdminMap } from './controllers/admin-map.js';
 import { mountAdminProducts, mountAdminProduct } from './controllers/admin-products.js';
 import { mountAdminStores, mountAdminNewStore, mountAdminStore, mountAdminStoreEdit, mountAdminStoreLocation, mountAdminStoreProduct } from './controllers/admin-stores.js';
-import { pendingTotal } from './models/admin.js';
+import { pendingTotal, can } from './models/admin.js';
+import { mountAdminSimulator } from './controllers/admin-simulator.js';
 
 /* ---------- customer app ---------- */
 route('/', mountHome, { title: 'Home' });
@@ -101,6 +102,7 @@ route('/admin/stores/:id/edit', mountAdminStoreEdit, { title: 'Admin · Edit sto
 route('/admin/stores/:id/location', mountAdminStoreLocation, { title: 'Admin · Store location', app: 'admin', nav: 'a-stores' });
 route('/admin/stores/:id/products/new', mountAdminStoreProduct, { title: 'Admin · Add product', app: 'admin', nav: 'a-stores' });
 route('/admin/stores/:id/products/:pid', mountAdminStoreProduct, { title: 'Admin · Edit product', app: 'admin', nav: 'a-stores' });
+route('/admin/simulator', mountAdminSimulator, { title: 'Admin · Simulator', app: 'admin', nav: 'a-sim' });
 route('/admin/map', mountAdminMap, { title: 'Admin · Service area & places', app: 'admin', nav: 'a-map' });
 
 const topEl = $('#topbar');
@@ -120,26 +122,57 @@ function partnerStatus(app) {
   return s ? html`<span class="live-chip ${s.isOpen ? 'on' : ''}" data-testid="store-status">${s.isOpen ? 'Open' : 'Closed'}</span>` : '';
 }
 
+/** Replace an element's markup only when it changed (keeps focus during live updates). */
+const lastHtml = new WeakMap();
+function setHtml(el, markup) {
+  const next = String(markup);
+  if (lastHtml.get(el) === next) return;
+  lastHtml.set(el, next);
+  el.innerHTML = next;
+}
+
 function renderChrome() {
   const { app } = current;
   if (app === 'customer') {
-    topEl.innerHTML = topBar({
+    setHtml(topEl, topBar({
       signedIn: role() === 'customer', firstName: state.session?.firstName,
       cartCount: cartCount(), next: currentHash().startsWith('#/sign') ? '#/' : currentHash(),
-    });
+    }));
     return;
   }
   const signedIn = role() === app;
   const badge = !signedIn ? 0 : app === 'driver' ? incomingJobs().length : app === 'admin' ? pendingTotal() : storeOrders(myStore()?.id).filter(ORDER_TABS.new).length;
-  topEl.innerHTML = partnerTopBar({ app, signedIn, firstName: state.session?.firstName, status: signedIn ? partnerStatus(app) : '', badge });
+  setHtml(topEl, partnerTopBar({ app, signedIn, firstName: state.session?.firstName, status: signedIn ? partnerStatus(app) : '', badge, sideOpen: document.body.classList.contains('side-open') }));
 }
 
 function renderNav() {
   const { app, nav, meta } = current;
   navEl.hidden = app !== 'customer' && (meta.chrome === 'auth' || role() !== app);
   navEl.setAttribute('aria-label', app === 'driver' ? 'Driver app' : app === 'vendor' ? 'Vendor app' : app === 'admin' ? 'Admin console' : 'Services');
-  navEl.innerHTML = bottomNav(nav, app === 'driver' ? DRIVER_NAV : app === 'vendor' ? VENDOR_NAV : app === 'admin' ? ADMIN_NAV : undefined);
+  const side = app === 'admin';
+  navEl.classList.toggle('admin-side', side);
+  document.body.classList.toggle('has-side', side && !navEl.hidden);
+  if (!side || navEl.hidden) setSide(false);
+  setHtml(navEl, side
+    ? sideNav(nav, ADMIN_NAV.filter((n) => !n.perm || can(n.perm)), { 'a-topups': pendingTotal() })
+    : bottomNav(nav, app === 'driver' ? DRIVER_NAV : app === 'vendor' ? VENDOR_NAV : undefined));
 }
+
+/* Admin sidebar as a slide-in menu on narrow screens. */
+const scrim = document.createElement('div');
+scrim.className = 'side-scrim';
+scrim.dataset.action = 'close-side';
+document.body.append(scrim);
+function setSide(open, { focus = false } = {}) {
+  if (document.body.classList.contains('side-open') === open) return;
+  document.body.classList.toggle('side-open', open);
+  renderChrome(); // the menu button's aria-expanded
+  if (open && focus) ($('a.active', navEl) || $('a', navEl))?.focus();
+  if (!open && focus) $('.side-toggle', topEl)?.focus();
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.body.classList.contains('side-open')) setSide(false, { focus: true });
+});
 
 function onRoute() {
   const { path, query } = parseHash();
@@ -154,6 +187,7 @@ function onRoute() {
     nav = b ? ({ ride: 'ride', pabili: 'pabili', padala: 'padala', order: 'market' }[b.service]) : 'services';
   }
   current = { app: r.meta.app || 'customer', nav, meta: r.meta };
+  setSide(false);
   document.body.dataset.app = current.app;
   document.body.dataset.route = current.app === 'customer' ? (path.split('/')[1] || 'home') : `${current.app}-${path.split('/')[2] || 'home'}`;
   renderNav();
@@ -185,6 +219,8 @@ document.addEventListener('click', async (e) => {
     toast('You have been signed out.', 'info');
     go(app === 'customer' ? '/' : `/${app}/signin`);
   }
+  if (t.dataset.action === 'toggle-side') setSide(!document.body.classList.contains('side-open'), { focus: true });
+  if (t.dataset.action === 'close-side') setSide(false, { focus: true });
   if (t.dataset.action === 'back') {
     if (history.length > 1) history.back(); else go('/market');
   }

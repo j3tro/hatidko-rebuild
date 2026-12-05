@@ -7,7 +7,7 @@
 // Demo accounts and one-tap shortcuts come from /api/v1/demo/accounts, which
 // only exists in demo mode; outside it the shortcut buttons are hidden.
 import { state } from '../core/store.js';
-import { api, DEMO_CONTEXT, setDemoToken, clearDemoToken } from '../core/api.js';
+import { api, DEMO_CONTEXT, ADMIN_PANE, setDemoToken, clearDemoToken } from '../core/api.js';
 import { applySync, syncNow } from '../core/sync.js';
 
 const demo = await api.get('demo/accounts');
@@ -68,7 +68,7 @@ export function validateSignUp(f) {
 
 /** Returns { ok, error, fields } (the server re-checks every rule, incl. duplicates). */
 export async function signUp(f, { role = 'customer' } = {}) {
-  const res = await api.post('auth/signup', { role, firstName: f.firstName, lastName: f.lastName, contact: f.contact, password: f.password, confirm: f.confirm, terms: Boolean(f.terms) });
+  const res = await api.post('auth/signup', { role, firstName: f.firstName, lastName: f.lastName, contact: f.contact, password: f.password, confirm: f.confirm, terms: Boolean(f.terms), context: ADMIN_PANE ? 'demo' : undefined });
   if (!res.ok) return { ok: false, error: res.error, fields: res.fields || {} };
   // New vendors are signed in right away so they can create their store.
   if (res.session) await syncNow();

@@ -139,6 +139,10 @@ $routes->group('api/v1', ['namespace' => 'App\Controllers\Api', 'filter' => 'api
     $r->post('admin/stores', 'AdminController::createStore');
     $r->get('admin/vendor-options', 'AdminController::vendorOptions');
     $r->get('admin/insights', 'AdminController::insights');
+    $r->get('admin/sim', 'AdminController::simBoard');
+    $r->put('admin/sim/settings', 'AdminController::simSettings');
+    $r->post('admin/sim/pane', 'AdminController::simPane');
+    $r->post('admin/sim/clear', 'AdminController::simClear');
     $r->get('admin/stores/(:segment)', 'AdminController::store/$1');
     $r->put('admin/stores/(:segment)', 'AdminController::updateStore/$1');
     $r->delete('admin/stores/(:segment)', 'AdminController::deleteStore/$1');

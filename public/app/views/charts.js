@@ -24,8 +24,8 @@ export function hbarChart({ id, title, sub, rows, unit, emptyText = 'Nothing her
     <div class="hchart-head"><h3 class="card-title">${title}</h3>${sub ? html`<p class="muted">${sub}</p>` : ''}</div>
     ${any ? html`<ol class="hchart-rows">${rows.map(row)}</ol>
       <div class="hchart-tip" role="tooltip" hidden></div>
-      <table class="sr-only"><caption>${title}</caption><thead><tr><th scope="col">Rank</th><th scope="col">Name</th><th scope="col">Value</th><th scope="col">Details</th></tr></thead>
-        <tbody>${rows.map((r, i) => html`<tr><td>${i + 1}</td><th scope="row">${r.label}</th><td>${unit(r.value)}</td><td>${(r.tip || []).join(', ')}</td></tr>`)}</tbody></table>`
+      <div class="sr-only"><table><caption>${title}</caption><thead><tr><th scope="col">Rank</th><th scope="col">Name</th><th scope="col">Value</th><th scope="col">Details</th></tr></thead>
+        <tbody>${rows.map((r, i) => html`<tr><td>${i + 1}</td><th scope="row">${r.label}</th><td>${unit(r.value)}</td><td>${(r.tip || []).join(', ')}</td></tr>`)}</tbody></table></div>`
     : html`<p class="hchart-empty muted">${icon('info')} ${emptyText}</p>`}
   </section>`;
 }

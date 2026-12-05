@@ -13,6 +13,10 @@ use Config\Hatidko;
  * eligibility and status inside the booking's row lock, so a delayed bot or the
  * no-rider timeout cannot overwrite a human action.
  *
+ * Outside demo mode (the live site) bots only ever act on bookings made by
+ * customers an admin marked as test accounts (users.is_test); real bookings
+ * are never touched.
+ *
  * Exactly one process runs a tick at a time (sim_settings.last_tick_ms slot).
  * Mirrors public/app/models/simulator.js (BOT_DELAY, 90-second legacy rule).
  */
@@ -66,9 +70,6 @@ class Simulator
     /** Run bots + timeout once if this request wins the tick slot. Returns steps taken. */
     public function tick(): int
     {
-        if (! $this->cfg->demoMode) {
-            return 0;
-        }
         $now = now_ms();
         $this->db->table('sim_settings')->where('id', 1)->where('last_tick_ms <', $now - $this->cfg->tickIntervalMs)
             ->update(['last_tick_ms' => $now]);
@@ -109,6 +110,9 @@ class Simulator
         if (! $b || ! $c->is('customer') || (int) $b['customer_id'] !== $c->userId) {
             return ['ok' => false, 'code' => 404, 'error' => 'Booking not found.'];
         }
+        if (! $this->botsAllowed($b)) {
+            return ['ok' => false, 'code' => 409, 'error' => 'Simulator steps are only for test accounts.'];
+        }
         $steps = $this->botSteps($b, $this->context());
         if (! $steps) {
             return ['ok' => false, 'code' => 409, 'error' => 'A real partner is handling this step.'];
@@ -125,11 +129,11 @@ class Simulator
      */
     public function hints(array $bookings): array
     {
-        if (! $this->cfg->demoMode || ! $bookings) {
+        if (! $bookings) {
             return [];
         }
         $ids  = array_column(array_filter($bookings, static fn ($b) => BookingService::isActiveStatus($b['status'])), 'id');
-        $rows = $ids ? array_column($this->db->table('bookings')->whereIn('id', $ids)->get()->getResultArray(), null, 'id') : [];
+        $rows = $ids ? array_column($this->scoped($this->db->table('bookings b')->select('b.*')->whereIn('b.id', $ids))->get()->getResultArray(), null, 'id') : [];
         $ctx  = $this->context();
         $out  = [];
         foreach ($rows as $id => $b) {
@@ -148,7 +152,21 @@ class Simulator
 
     private function activeRows(): array
     {
-        return $this->db->table('bookings')->whereNotIn('status', BookingRepository::TERMINAL)->orderBy('created_ms')->get()->getResultArray();
+        return $this->scoped($this->db->table('bookings b')->select('b.*')->whereNotIn('b.status', BookingRepository::TERMINAL))
+            ->orderBy('b.created_ms')->get()->getResultArray();
+    }
+
+    /** Live site: limit a bookings query to test customers' bookings. */
+    private function scoped($q)
+    {
+        return $this->cfg->demoMode ? $q : $q->join('users tu', 'tu.id = b.customer_id')->where('tu.is_test', 1);
+    }
+
+    /** May bots act on this booking? Always in demo mode; on the live site only for test customers. */
+    public function botsAllowed(array $b): bool
+    {
+        return $this->cfg->demoMode
+            || (bool) $this->db->table('users')->where(['id' => (int) $b['customer_id'], 'is_test' => 1])->countAllResults();
     }
 
     private function needsDriver(array $b): bool

@@ -19,6 +19,7 @@ export const ADMIN_NAV = [
   { key: 'a-stores', label: 'Stores', icon: 'store', path: '/admin/stores' },
   { key: 'a-pricing', label: 'Pricing', icon: 'tag', path: '/admin/pricing' },
   { key: 'a-map', label: 'Map', icon: 'pin', path: '/admin/map' },
+  { key: 'a-sim', label: 'Simulator', icon: 'flask', path: '/admin/simulator', perm: 'simulator.use' },
   { key: 'a-settings', label: 'Settings', icon: 'doc', path: '/admin/settings' },
 ];
 
@@ -133,6 +134,8 @@ export function accountsView({ res, q, roles }) {
     <label class="sr-only" for="acc-role">Role</label>
     <select id="acc-role" data-filter="role"><option value="">Any role</option>
       ${typeRoles.map((r) => html`<option value="${r.key}" ${q.role === r.key ? raw('selected') : ''}>${r.label}</option>`)}</select>
+    ${res.type !== 'admin' ? html`<label class="sr-only" for="acc-test">Test accounts</label>
+    <select id="acc-test" data-filter="test" data-testid="account-test-filter"><option value="">All accounts</option><option value="1" ${q.test ? raw('selected') : ''}>Test accounts only</option></select>` : ''}
   </div>`;
   return html`${pageHead('Accounts', { sub: 'Customers, drivers, vendors and admins', action: can('accounts.manage') && (res.type !== 'admin' || can('roles.manage'))
     ? html`<a class="btn btn-primary btn-sm" href="#/admin/accounts/new?type=${res.type}" data-testid="new-account">${icon('plus')} New ${typeLabel(res.type).toLowerCase()}</a>` : '' })}
@@ -142,7 +145,7 @@ export function accountsView({ res, q, roles }) {
   ${res.list.length ? html`<ul class="acc-list" data-testid="account-list">${res.list.map((a) => html`<li>
       <a class="acc-row ${a.status !== 'active' ? 'is-off' : ''}" href="#/admin/accounts/${a.id}" data-testid="account-row" data-id="${a.id}">
         <span class="avatar">${initials(a)}</span>
-        <span class="acc-main"><strong>${a.firstName} ${a.lastName}${a.demo ? html` <span class="tag-mini">Demo</span>` : ''}</strong>
+        <span class="acc-main"><strong>${a.firstName} ${a.lastName}${a.demo ? html` <span class="tag-mini">Demo</span>` : ''}${a.test ? html` <span class="tag-mini test" data-testid="test-tag">Test</span>` : ''}</strong>
           <small>${contact(a)}${a.driver ? ` · ${a.driver.id} · ${a.driver.plate}` : ''}${a.storeCount != null ? ` · ${plural(a.storeCount, 'store')}` : ''}</small></span>
         <span class="acc-side">
           <span class="role-chip">${a.roleLabel}</span>
@@ -156,7 +159,7 @@ export function accountsView({ res, q, roles }) {
       <button type="button" class="btn btn-ghost btn-sm" data-page="${res.page - 1}" ${res.page <= 1 ? raw('disabled') : ''}>Previous</button>
       <span>Page ${res.page} of ${res.pages}</span>
       <button type="button" class="btn btn-ghost btn-sm" data-page="${res.page + 1}" ${res.page >= res.pages ? raw('disabled') : ''}>Next</button></nav>` : ''}`
-    : emptyState({ iconName: 'user', title: 'No accounts found', body: q.q || q.status || q.role ? 'Try another search or filter.' : 'No accounts of this type yet.' })}`;
+    : emptyState({ iconName: 'user', title: 'No accounts found', body: q.q || q.status || q.role || q.test ? 'Try another search or filter.' : 'No accounts of this type yet.' })}`;
 }
 
 /** Create / edit form. `a` is null for a new account. */
@@ -192,6 +195,8 @@ export function accountFormView({ a, type, roles, stores, catalog, errors = {} }
           <p class="hint" data-role-hint></p></div>
       </div>
       <div class="perm-preview" data-perm-preview></div>
+      ${t !== 'admin' ? html`<label class="check" data-test-flag><input type="checkbox" name="isTest" data-testid="f-test" ${v.test ? raw('checked') : ''}>
+        <span><strong>Test account</strong><small class="muted block">For trying HatidKo out in the admin simulator. Simulator bots only move test customers' bookings, and "Clear test bookings" deletes them.</small></span></label>` : ''}
       ${editing ? html`<div class="grid-2">
         <div class="field"><label for="f-status">Status</label>
           <select id="f-status" name="status" data-testid="f-status"><option value="active" ${v.status === 'active' ? raw('selected') : ''}>Active: can sign in</option><option value="suspended" ${v.status === 'suspended' ? raw('selected') : ''}>Suspended: cannot sign in</option></select></div>
@@ -239,7 +244,7 @@ function textField(name, label, value, errors, { type = 'text', required = false
 
 export function accountDetailView({ a, roles, stores, catalog }) {
   const money = a.type === 'customer' ? walletCard(a) : a.type === 'driver' ? creditCard(a) : '';
-  return html`${pageHead(`${a.firstName} ${a.lastName}`, { back: `#/admin/accounts?type=${a.type}`, sub: `${typeLabel(a.type)} #${a.id} · ${a.roleLabel}${a.demo ? ' · demo account' : ''}` })}
+  return html`${pageHead(`${a.firstName} ${a.lastName}`, { back: `#/admin/accounts?type=${a.type}`, sub: `${typeLabel(a.type)} #${a.id} · ${a.roleLabel}${a.demo ? ' · demo account' : ''}${a.test ? ' · test account' : ''}` })}
   <div class="acc-head card">
     <span class="avatar lg">${initials(a)}</span>
     <div class="grow"><strong>${contact(a)}</strong>

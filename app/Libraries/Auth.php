@@ -55,7 +55,8 @@ class Auth
     {
         $token = $request->getHeaderLine(self::DEMO_HEADER);
         if ($token !== '') {
-            return $this->cfg->demoMode ? $this->fromDemoToken($token) : null;
+            // Demo tokens work in demo mode; admin simulator pane tokens work everywhere.
+            return $this->fromDemoToken($token);
         }
 
         $session = session();
@@ -153,6 +154,37 @@ class Auth
         return [$token, $this->loadActor($userId, $store, 'demo', 'demo:' . substr(hash('sha256', $token), 0, 24))];
     }
 
+    /**
+     * Admin simulator: sign a pane in as any active customer, vendor or driver
+     * (no password). Works in production. Returns [token, Actor] or null.
+     */
+    public function issuePaneToken(Actor $admin, int $userId, ?string $storeId = null): ?array
+    {
+        if (! $admin->can('simulator.use')) {
+            return null;
+        }
+        $user = $this->db->table('users')->where('id', $userId)->where('status', 'active')->whereIn('role', ['customer', 'vendor', 'driver'])->get()->getRowArray();
+        if (! $user) {
+            return null;
+        }
+        $store = null;
+        if ($user['role'] === 'vendor') {
+            $store = $this->resolveStore($userId, $storeId ?: null);
+            if ($storeId && ! $store) {
+                return null;
+            }
+        }
+        $token = bin2hex(random_bytes(24));
+        $now   = now_ms();
+        $this->db->table('demo_actor_tokens')->insert([
+            'token_hash' => hash('sha256', $token), 'user_id' => $userId, 'role' => $user['role'],
+            'store_id' => $store, 'issued_by' => $admin->userId, 'created_ms' => $now, 'last_used_ms' => $now,
+        ]);
+        $this->db->table('demo_actor_tokens')->where('last_used_ms <', $now - 86400000)->delete();
+
+        return [$token, $this->loadActor($userId, $store, 'demo', 'demo:' . substr(hash('sha256', $token), 0, 24))];
+    }
+
     public function revokeDemoToken(string $token): void
     {
         $this->db->table('demo_actor_tokens')->where('token_hash', hash('sha256', $token))->delete();
@@ -172,13 +204,27 @@ class Auth
 
     private function fromDemoToken(string $token): ?Actor
     {
+        if (strlen($token) !== 48 || ! ctype_xdigit($token)) {
+            return null; // e.g. "signed-out" from a simulator pane: a guest, never the browser's cookie session
+        }
         $hash = hash('sha256', $token);
         $row  = $this->db->table('demo_actor_tokens')->where('token_hash', $hash)->get()->getRowArray();
         if (! $row) {
             return null;
         }
+        $issuer = isset($row['issued_by']) ? (int) $row['issued_by'] : 0;
+        if (! $this->cfg->demoMode && ! $issuer) {
+            return null;
+        }
         $now = now_ms();
         if ($now - (int) $row['last_used_ms'] > 60000) {
+            // About once a minute: a pane opened by an admin stops working when
+            // that admin loses the simulator permission or is suspended.
+            if ($issuer && ! ($this->loadActor($issuer, null, 'session')?->can('simulator.use'))) {
+                $this->db->table('demo_actor_tokens')->where('token_hash', $hash)->delete();
+
+                return null;
+            }
             $this->db->table('demo_actor_tokens')->where('token_hash', $hash)->update(['last_used_ms' => $now]);
         }
 

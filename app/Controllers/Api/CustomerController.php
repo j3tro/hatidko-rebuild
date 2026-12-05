@@ -124,10 +124,10 @@ class CustomerController extends ApiController
         return $this->ok(['booking' => $this->svc()->repo->one($id), 'reviews' => $res['reviews']]);
     }
 
-    /** "Skip ahead (simulator)" — demo mode only. */
+    /** "Skip ahead (simulator)": any booking in demo mode; on the live site only test customers' bookings. */
     public function skip(string $id): ResponseInterface
     {
-        return $this->demoOnly() ?? $this->guard('customer') ?? $this->result((new Simulator($this->db))->skip($this->actor, $id));
+        return $this->guard('customer') ?? $this->result((new Simulator($this->db))->skip($this->actor, $id));
     }
 
     /** Track by code. Status is public; addresses only for the booking's owner. */

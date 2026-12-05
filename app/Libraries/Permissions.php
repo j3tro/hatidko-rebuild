@@ -49,6 +49,7 @@ final class Permissions
             'pricing.manage'  => ['Manage pricing & fares', 'Vehicle fares, peak pricing, Pabili/Padala/Marketplace fees.'],
             'map.manage'      => ['Manage service areas & places', 'Service area circles and quick-search places on the map.'],
             'stores.manage'   => ['Manage stores', 'Edit any store, its cover, location and products; suspend or delete stores.'],
+            'simulator.use'   => ['Use the simulator', 'Open any customer, vendor or driver account in simulator panes, run test bots and clear test bookings.'],
         ],
     ];
 
@@ -63,7 +64,7 @@ final class Permissions
         'vendor_staff' => ['type' => 'vendor', 'label' => 'Store staff', 'description' => 'Handles orders only; cannot change the menu or store.',
             'permissions' => ['orders.manage']],
         'admin' => ['type' => 'admin', 'label' => 'Super admin', 'description' => 'Every admin permission. Cannot be reduced.',
-            'permissions' => ['accounts.view', 'accounts.manage', 'roles.manage', 'wallet.manage', 'credit.manage', 'settings.manage', 'pricing.manage', 'map.manage', 'stores.manage']],
+            'permissions' => ['accounts.view', 'accounts.manage', 'roles.manage', 'wallet.manage', 'credit.manage', 'settings.manage', 'pricing.manage', 'map.manage', 'stores.manage', 'simulator.use']],
         'admin_support' => ['type' => 'admin', 'label' => 'Support', 'description' => 'Views and edits accounts; no money or roles.',
             'permissions' => ['accounts.view', 'accounts.manage']],
         'admin_finance' => ['type' => 'admin', 'label' => 'Finance', 'description' => 'Reviews top-ups and manages wallets and driver credit.',

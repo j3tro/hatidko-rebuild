@@ -149,3 +149,6 @@ php_errors.log
 
 # User uploads (created at runtime)
 /public/uploads/
+
+# Local secrets backup
+.envbak

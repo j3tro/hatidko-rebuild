@@ -122,7 +122,7 @@ async function roles(force = false) {
 
 export function mountAdminAccounts(root, { query }) {
   if (!requireRole('admin')) return;
-  const q = { type: query.type || 'customer', q: query.q || '', status: query.status || '', role: query.role || '', page: Number(query.page) || 1 };
+  const q = { type: query.type || 'customer', q: query.q || '', status: query.status || '', role: query.role || '', test: query.test || '', page: Number(query.page) || 1 };
   let alive = true;
   let seq = 0;
   const load = async () => {
@@ -202,6 +202,8 @@ function wireAccountForm(root, form, r, initialType) {
     if (d.status !== undefined) { body.status = d.status; body.statusNote = d.statusNote || ''; }
     if (t === 'driver') body.driver = { vehicle: d['driver.vehicle'], model: d['driver.model'], color: d['driver.color'], plate: d['driver.plate'], lgu: d['driver.lgu'] || '' };
     if (t === 'vendor') body.stores = $$('input[name=stores]:checked', form).map((c) => c.value);
+    const testBox = $('[name=isTest]', form);
+    if (testBox) body.isTest = t !== 'admin' && testBox.checked;
     return body;
   };
 }

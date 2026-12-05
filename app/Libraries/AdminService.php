@@ -132,11 +132,14 @@ class AdminService
         $per    = 20;
 
         $b = $this->db->table('users u')
-            ->select('u.id, u.role, u.role_key, u.first_name, u.last_name, u.email, u.mobile, u.status, u.status_note, u.is_demo, u.created_at, u.last_login_at, d.id AS driver_id, d.vehicle, d.plate, d.is_online')
+            ->select('u.id, u.role, u.role_key, u.first_name, u.last_name, u.email, u.mobile, u.status, u.status_note, u.is_demo, u.is_test, u.created_at, u.last_login_at, d.id AS driver_id, d.vehicle, d.plate, d.is_online')
             ->join('drivers d', "d.user_id = u.id AND u.role = 'driver'", 'left')
             ->where('u.role', $type);
         if ($status) {
             $b->where('u.status', $status);
+        }
+        if (! empty($q['test'])) {
+            $b->where('u.is_test', 1);
         }
         if ($role !== '') {
             $b->groupStart()->where('u.role_key', $role);
@@ -250,6 +253,7 @@ class AdminService
         $this->db->transStart();
         $this->db->table('users')->insert($fields + [
             'role' => $type, 'role_key' => $roleKey, 'password_hash' => password_hash($pw, PASSWORD_DEFAULT), 'is_demo' => 0,
+            'is_test' => $type !== 'admin' && ! empty($in['isTest']) ? 1 : 0,
             'status' => 'active', 'created_at' => $now, 'updated_at' => $now,
         ]);
         $id = (int) $this->db->insertID();
@@ -339,11 +343,15 @@ class AdminService
         if ($status !== $u['status']) {
             $changes[] = "status {$u['status']} → {$status}" . ($status === 'suspended' ? " ({$statusNote})" : '');
         }
+        $isTest = array_key_exists('isTest', $in) ? ($type !== 'admin' && filter_var($in['isTest'], FILTER_VALIDATE_BOOL) ? 1 : 0) : ($type === 'admin' ? 0 : (int) ($u['is_test'] ?? 0));
+        if ($isTest !== (int) ($u['is_test'] ?? 0)) {
+            $changes[] = $isTest ? 'marked as test account' : 'no longer a test account';
+        }
 
         $now = date('Y-m-d H:i:s');
         $this->db->transStart();
         $this->db->table('users')->where('id', $id)->update($fields + [
-            'role' => $type, 'role_key' => $roleKey, 'status' => $status,
+            'role' => $type, 'role_key' => $roleKey, 'status' => $status, 'is_test' => $isTest,
             'status_note' => $status === 'suspended' ? $statusNote : null, 'updated_at' => $now,
         ]);
         if ($type === 'driver' && $driver) {
@@ -577,7 +585,7 @@ class AdminService
         return [
             'id' => (int) $u['id'], 'type' => $u['role'], 'roleKey' => $role['key'], 'roleLabel' => $role['label'],
             'firstName' => $u['first_name'], 'lastName' => $u['last_name'], 'email' => $u['email'], 'mobile' => $u['mobile'],
-            'status' => $u['status'], 'statusNote' => $u['status_note'] ?? null, 'demo' => (bool) $u['is_demo'],
+            'status' => $u['status'], 'statusNote' => $u['status_note'] ?? null, 'demo' => (bool) $u['is_demo'], 'test' => (bool) ($u['is_test'] ?? false),
             'createdAt' => $u['created_at'], 'lastLoginAt' => $u['last_login_at'] ?? null,
         ];
     }

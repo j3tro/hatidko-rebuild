@@ -41,13 +41,16 @@ class AuthController extends ApiController
             return $this->error($err, 401);
         }
 
-        // Inside a demo pane, sign-in creates an isolated demo identity instead of
-        // replacing the browser-wide session cookie (demo accounts, demo mode only).
-        if (($in['context'] ?? '') === 'demo' && $this->cfg->demoMode) {
-            $issued = $this->auth->issueDemoToken($actor->userId, $actor->storeId);
+        // Inside a demo or simulator pane, sign-in creates an isolated identity and
+        // never replaces the browser-wide session cookie (that would sign the
+        // admin who opened the simulator out of their own console).
+        if (($in['context'] ?? '') === 'demo') {
+            $issued = $this->cfg->demoMode ? $this->auth->issueDemoToken($actor->userId, $actor->storeId) : null;
             if ($issued) {
                 return $this->ok(['session' => $issued[1]->toClient(), 'demoToken' => $issued[0]]);
             }
+
+            return $this->error('Open this account from the admin simulator instead of signing in here.', 409);
         }
         $this->auth->startSession($actor);
 
@@ -64,6 +67,9 @@ class AuthController extends ApiController
         $contact = trim((string) ($in['contact'] ?? ''));
         $pw      = (string) ($in['password'] ?? '');
         $e       = [];
+        if (($in['context'] ?? '') === 'demo') {
+            return $this->error('Create accounts from the admin console, then open them in the simulator.', 409);
+        }
         if (mb_strlen($first) < 2) {
             $e['firstName'] = 'First name needs at least 2 characters.';
         }
